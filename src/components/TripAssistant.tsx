@@ -4,20 +4,16 @@ import {
   ArrowRight,
   Check,
   Copy,
-  Map,
   MessageCircle,
   RotateCcw,
+  Ship,
   Sparkles,
 } from 'lucide-react';
 import {
   BUDGET_PREFERENCE_OPTIONS,
-  GRACE_BRAND,
   HOTEL_TIER_OPTIONS,
-  INTERNATIONAL_CITIES,
-  NATIONAL_CITIES,
   SERVICE_CATEGORY_META,
 } from '../data/catalog';
-import { FEATURED_DESTINATIONS } from '../data/destinations';
 import type {
   FerryConfig,
   HotelTier,
@@ -25,7 +21,7 @@ import type {
   SubmittedDossier,
   TripPlanItem,
 } from '../types/travel';
-import { getTodayIso, parseIsoDate, type SearchableOption } from '../utils/searchAndDate';
+import { getTodayIso, parseIsoDate } from '../utils/searchAndDate';
 import {
   BRIEF_STEPS,
   REASON_LABELS,
@@ -38,14 +34,16 @@ import {
   getBriefCompletion,
   getPendingLabels,
   getSuggestedServices,
+  isFerryRoute,
   type BriefReason,
   type BriefStay,
   type TripBrief,
 } from '../utils/tripBrief';
+import { getWhatsAppLink } from '../utils/whatsapp';
 import { FLIGHT_BAGGAGE_OPTIONS, generateReferenceCode } from '../utils/tripCalculator';
 import { DateRangePickerField } from './DateRangePickerField';
 import { LiquidGlass } from './LiquidGlass';
-import { SearchableSelect } from './SearchableSelect';
+import { RoutePicker } from './RoutePicker';
 import { TravelerCountSelector } from './TravelerCountSelector';
 import { SERVICE_ICONS, TripTicket } from './TripTicket';
 
@@ -55,6 +53,8 @@ interface TripAssistantProps {
   step: number;
   onStepChange: (step: number) => void;
   onChange: (patch: Partial<TripBrief>) => void;
+  onRouteChange: (route: { origin: string; destination: string }) => void;
+  onOpenLocal: () => void;
   onReset: () => void;
   items: TripPlanItem[];
   checkedReqs: string[];
@@ -62,29 +62,29 @@ interface TripAssistantProps {
   onDetailService: (service: ServiceCategory) => void;
 }
 
-const CITY_OPTIONS: SearchableOption[] = [
-  ...NATIONAL_CITIES.map((city) => ({ city, group: 'Venezuela' })),
-  ...INTERNATIONAL_CITIES.map((city) => ({ city, group: 'Internacionales' })),
-].map(({ city, group }) => ({
-  value: city.id,
-  label: `${city.name}${city.airportCode ? ` (${city.airportCode})` : ''}`,
-  sublabel: city.region,
-  group,
-  keywords: `${city.name} ${city.airportCode ?? ''} ${city.region}`,
-}));
+const IDEAS: [string, string][] = [
+  ['madrid', 'Madrid'],
+  ['miami', 'Miami'],
+  ['bogota', 'Bogotá'],
+  ['panama', 'Panamá'],
+  ['cancun', 'Cancún'],
+  ['punta_cana', 'Punta Cana'],
+  ['buenos_aires', 'Buenos Aires'],
+  ['santiago', 'Santiago'],
+];
 
 const SERVICES: { id: ServiceCategory; label: string; hint: string }[] = [
-  { id: 'boleteria', label: 'Vuelos', hint: 'Nacionales e internacionales' },
+  { id: 'boleteria', label: 'Boletos aéreos', hint: 'Desde y hacia cualquier país' },
   { id: 'ferry', label: 'Ferry', hint: 'Puerto La Cruz y Margarita' },
   { id: 'hoteleria', label: 'Hotel o posada', hint: 'Según tu estilo' },
-  { id: 'traslados', label: 'Traslados', hint: 'Puerta a puerta' },
+  { id: 'traslados', label: 'Traslados terrestres', hint: 'Puerta a puerta' },
   { id: 'seguros', label: 'Seguro de viaje', hint: 'Asistencia y Schengen' },
 ];
 
 const QUESTIONS = [
-  { title: '¿A dónde quieres ir?', hint: 'Toca un destino. Si no estás seguro, Grace te propone opciones.' },
-  { title: '¿Desde dónde y cuándo?', hint: 'Con un mes aproximado basta para empezar.' },
-  { title: '¿Quiénes viajan?', hint: 'Las edades de los menores definen la tarifa.' },
+  { title: '¿Cuál es tu ruta?', hint: 'De cualquier ciudad a cualquier ciudad del mundo. Escríbela aunque no aparezca en la lista.' },
+  { title: '¿Cuándo viajas?', hint: 'Con un mes aproximado basta para empezar.' },
+  { title: '¿Quiénes viajan?', hint: 'Indica la edad de los menores, porque cambia las condiciones.' },
   { title: '¿Qué necesitas que Grace gestione?', hint: 'Marca todo lo que aplique.' },
   { title: '¿Qué tipo de viaje buscas?', hint: 'Así Grace te propone opciones que sí van contigo.' },
   { title: '¿Cómo te llamas?', hint: 'Es lo último. Tu número le llega a Grace por WhatsApp.' },
@@ -130,6 +130,8 @@ export function TripAssistant({
   step,
   onStepChange,
   onChange,
+  onRouteChange,
+  onOpenLocal,
   onReset,
   items,
   checkedReqs,
@@ -137,7 +139,6 @@ export function TripAssistant({
   onDetailService,
 }: TripAssistantProps) {
   const [direction, setDirection] = useState<'next' | 'back'>('next');
-  const [searching, setSearching] = useState(false);
   const [nameError, setNameError] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -146,12 +147,6 @@ export function TripAssistant({
 
   const completion = getBriefCompletion(brief);
   const finished = step >= BRIEF_STEPS.length;
-  const featuredIds = FEATURED_DESTINATIONS.map((d) => d.cityId);
-  const isOther =
-    Boolean(brief.destination) &&
-    brief.destination !== SUGGEST_DESTINATION &&
-    !featuredIds.includes(brief.destination);
-  const showSearch = searching || isOther;
   const message = formatBriefMessage(brief, items, checkedReqs, referenceCode);
 
   function goTo(next: number) {
@@ -160,13 +155,6 @@ export function TripAssistant({
     // Si la pregunta nueva queda arriba de la pantalla, vuelve al inicio del panel
     const panel = document.getElementById('asistente-panel');
     if (panel && panel.getBoundingClientRect().top < 60) panel.scrollIntoView({ behavior: 'smooth' });
-  }
-
-  function chooseDestination(destination: string) {
-    onChange({
-      destination,
-      ...(brief.servicesTouched ? {} : { services: getSuggestedServices(destination) }),
-    });
   }
 
   function handleNext() {
@@ -215,7 +203,8 @@ export function TripAssistant({
   }
 
   const canSkip = step > 0 && step < 5 && step !== 2 && !Object.values(completion)[step];
-  const suggested = getSuggestedServices(brief.destination);
+  const suggested = getSuggestedServices(brief.destination, brief.originCityId);
+  const showFerry = isFerryRoute(brief.originCityId, brief.destination);
 
   return (
     <section id="asistente" data-section className="py-24 lg:py-28 scroll-mt-4">
@@ -225,7 +214,7 @@ export function TripAssistant({
             Arma tu viaje en seis preguntas
           </h2>
           <p className="mt-3 text-lg text-white/85">
-            Al terminar, tu resumen queda listo para enviárselo a Grace. No pagas nada en línea.
+            Al terminar, tu resumen queda listo para enviárselo a Grace. Ella te responde por chat con precios y horarios.
           </p>
         </div>
 
@@ -268,83 +257,51 @@ export function TripAssistant({
               )}
 
               {step === 0 && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {FEATURED_DESTINATIONS.map((destination) => {
-                      const selected = brief.destination === destination.cityId;
-                      return (
-                        <button
-                          key={destination.cityId}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setSearching(false);
-                            chooseDestination(destination.cityId);
-                            goTo(1);
-                          }}
-                          className={`group relative h-32 sm:h-36 rounded-2xl overflow-hidden text-left text-white cursor-pointer transition-shadow duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#00897B] ${
-                            selected ? 'shadow-[0_0_0_3px_#00796B]' : ''
-                          }`}
-                        >
-                          <img
-                            src={destination.thumbUrl}
-                            alt=""
-                            className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                          />
-                          <span className="absolute inset-0 bg-gradient-to-t from-[#03201E]/90 via-[#03201E]/25 to-transparent" />
-                          <span className="absolute inset-x-3.5 bottom-3">
-                            <span className="block font-bold text-lg leading-tight">{destination.name}</span>
-                            <span className="block text-[13px] text-white/85">{destination.place}</span>
-                          </span>
-                          {selected && (
-                            <span className="absolute top-3 right-3 w-7 h-7 grid place-items-center rounded-full bg-white text-[#00796B]">
-                              <Check className="w-4 h-4" aria-hidden="true" />
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      aria-pressed={brief.destination === SUGGEST_DESTINATION}
-                      onClick={() => {
-                        setSearching(false);
-                        chooseDestination(SUGGEST_DESTINATION);
-                        goTo(1);
-                      }}
-                      className="choice h-32 sm:h-36 p-3.5 flex flex-col justify-between"
+                <div className="space-y-7">
+                  <RoutePicker
+                    idPrefix="brief"
+                    origin={brief.originCityId}
+                    destination={brief.destination === SUGGEST_DESTINATION ? '' : brief.destination}
+                    onChange={({ origin, destination }) =>
+                      onRouteChange({
+                        origin,
+                        destination: destination || (brief.destination === SUGGEST_DESTINATION ? SUGGEST_DESTINATION : ''),
+                      })
+                    }
+                  />
+                  <ChoiceRow label="¿Sin destino claro? Toca una idea">
+                    {IDEAS.map(([id, label]) => (
+                      <Choice
+                        key={id}
+                        selected={brief.destination === id}
+                        onClick={() => onRouteChange({ origin: brief.originCityId, destination: id })}
+                      >
+                        {label}
+                      </Choice>
+                    ))}
+                    <Choice
+                      selected={brief.destination === SUGGEST_DESTINATION}
+                      onClick={() => onRouteChange({ origin: brief.originCityId, destination: SUGGEST_DESTINATION })}
+                      className="inline-flex items-center gap-2 font-semibold"
                     >
-                      <Sparkles className="w-6 h-6 text-[#C76E16]" aria-hidden="true" />
-                      <span className="font-bold leading-tight">Aún no sé, que Grace me sugiera</span>
-                    </button>
-                  </div>
-                  {showSearch ? (
-                    <SearchableSelect
-                      id="brief-destination"
-                      label="Busca tu destino"
-                      value={isOther ? brief.destination : ''}
-                      options={[{ value: '', label: 'Elige una ciudad' }, ...CITY_OPTIONS]}
-                      placeholder="Escribe una ciudad, por ejemplo Bogotá"
-                      onChange={(value) => value && chooseDestination(value)}
-                    />
-                  ) : (
-                    <Choice selected={false} onClick={() => setSearching(true)} className="w-full inline-flex items-center gap-3 font-semibold">
-                      <Map className="w-5 h-5 text-[#00796B]" aria-hidden="true" />
-                      Es otro destino
+                      <Sparkles className="w-5 h-5 text-[#C76E16]" aria-hidden="true" />
+                      Que Grace me sugiera
                     </Choice>
-                  )}
+                  </ChoiceRow>
+                  <button
+                    type="button"
+                    onClick={onOpenLocal}
+                    className="w-full min-h-14 px-5 py-3 rounded-2xl bg-[#DDF3EE] hover:bg-[#CBEBE4] flex items-center gap-3 text-left text-[#004D43] font-semibold cursor-pointer"
+                  >
+                    <Ship className="w-6 h-6 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">¿Buscas el ferry a Margarita o un viaje dentro de Venezuela?</span>
+                    <ArrowRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  </button>
                 </div>
               )}
 
               {step === 1 && (
                 <div className="space-y-6">
-                  <SearchableSelect
-                    id="brief-origin"
-                    label="Sales desde"
-                    value={brief.originCityId}
-                    options={CITY_OPTIONS}
-                    onChange={(originCityId) => onChange({ originCityId })}
-                  />
                   <ChoiceRow label="¿Qué tan claras tienes las fechas?">
                     {([
                       ['mes', 'Sé el mes'],
@@ -404,7 +361,7 @@ export function TripAssistant({
                     </p>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {SERVICES.map((service) => {
+                    {SERVICES.filter((s) => s.id !== 'ferry' || showFerry).map((service) => {
                       const Icon = SERVICE_ICONS[service.id];
                       const selected = brief.services.includes(service.id);
                       return (
@@ -546,7 +503,7 @@ export function TripAssistant({
                       </pre>
                       <div className="mt-5 flex flex-wrap gap-3">
                         <a
-                          href={`https://wa.me/${GRACE_BRAND.whatsappNumber}?text=${encodeURIComponent(message)}`}
+                          href={getWhatsAppLink(message)}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={saveDossier}
@@ -599,7 +556,6 @@ export function TripAssistant({
                   type="button"
                   onClick={() => {
                     onReset();
-                    setSearching(false);
                     goTo(0);
                   }}
                   className="min-h-12 px-3 inline-flex items-center gap-2 font-semibold text-[#486361] cursor-pointer rounded-full hover:bg-[#DDF3EE]"

@@ -7,6 +7,7 @@ import {
   HOTEL_TIER_OPTIONS,
   TRANSFER_ROUTES,
 } from '../data/catalog';
+import { FREE_CITY_PREFIX } from '../data/worldCities';
 import type {
   AdvisoryFormData,
   AdvisoryValidationErrors,
@@ -21,7 +22,7 @@ import type {
   TransferConfig,
   TripPlanItem,
 } from '../types/travel';
-import { formatSpanishDate } from './searchAndDate';
+import { formatSpanishDate, normalizeSearchText } from './searchAndDate';
 import {
   MINOR_AGE_POLICY_DISCLAIMER,
   createTravelerGroup,
@@ -31,7 +32,42 @@ import {
 } from './travelerCount';
 
 export function getCityById(id: string): CityOption {
-  return ALL_CITIES.find((c) => c.id === id) ?? ALL_CITIES[0];
+  const known = ALL_CITIES.find((c) => c.id === id);
+  if (known) return known;
+  const text = id.startsWith(FREE_CITY_PREFIX) ? id.slice(FREE_CITY_PREFIX.length) : '';
+  const [name, ...rest] = text.split(',');
+  const region = rest.join(',').trim();
+  return {
+    id,
+    name: name.trim() || 'Por definir',
+    region,
+    scope: normalizeSearchText(region) === 'venezuela' ? 'nacional' : 'internacional',
+    hasAirport: true,
+    hasRoadAccess: false,
+    hasFerryPort: false,
+    lat: 0,
+    lon: 0,
+  };
+}
+
+/** Lugar escrito a mano o tomado de las sugerencias del mundo, fuera del catálogo. */
+export function isFreeCity(id: string): boolean {
+  return id.startsWith(FREE_CITY_PREFIX);
+}
+
+export function getHotelDestination(id: string) {
+  const known = HOTEL_DESTINATIONS.find((d) => d.id === id);
+  if (known) return known;
+  const city = getCityById(id);
+  return {
+    id,
+    name: city.name,
+    region: city.region,
+    scope: city.scope,
+    advisorNote: !id
+      ? 'Escribe el destino y Grace te propone zonas y alojamientos.'
+      : `Grace te recomienda zonas y alojamientos en ${city.name} según tu estilo de viaje.`,
+  };
 }
 
 export function computeRoadDistanceKm(origin: CityOption, dest: CityOption): number {
@@ -49,17 +85,6 @@ export function computeRoadDistanceKm(origin: CityOption, dest: CityOption): num
   return Math.max(18, Math.round(straightKm * 1.24));
 }
 
-export function formatRoadDuration(distanceKm: number): string {
-  const avgSpeedKmh = distanceKm > 120 ? 64 : 52;
-  const totalMinutes = Math.max(25, Math.round((distanceKm / avgSpeedKmh) * 60));
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = Math.round((totalMinutes % 60) / 5) * 5;
-  if (hours === 0) return `${mins} min aprox.`;
-  if (mins === 0) return `${hours} h aprox.`;
-  if (mins === 60) return `${hours + 1} h aprox.`;
-  return `${hours} h ${mins} min aprox.`;
-}
-
 export function getAvailableTransportForRoute(
   originCityId: string,
   destinationCityId: string,
@@ -67,8 +92,20 @@ export function getAvailableTransportForRoute(
   const origin = getCityById(originCityId);
   const dest = getCityById(destinationCityId);
 
-  if (origin.id === dest.id) {
+  if (!origin.id || !dest.id || origin.id === dest.id) {
     return [];
+  }
+
+  if (isFreeCity(origin.id) || isFreeCity(dest.id)) {
+    return [
+      {
+        mode: 'vuelo',
+        label: 'Boleto aéreo',
+        available: true,
+        recommended: true,
+        detail: `Grace busca la mejor forma de llegar de ${origin.name} a ${dest.name} y te propone las conexiones.`,
+      },
+    ];
   }
 
   const options: RouteTransportOption[] = [];
@@ -87,7 +124,6 @@ export function getAvailableTransportForRoute(
       label: 'Ferry marítimo (Pasajeros y vehículos)',
       available: true,
       recommended: isPlcMargaritaPair,
-      durationLabel: '2 h 45 min – 4 h',
       detail: isPlcMargaritaPair
         ? 'Ruta directa Puerto La Cruz / Guanta ↔ Punta de Piedras con cupo peatonal y vehicular.'
         : 'Conexión marítima desde Sucre o Puerto La Cruz hacia Punta de Piedras, Margarita.',
@@ -108,22 +144,12 @@ export function getAvailableTransportForRoute(
       dest.id === 'canaima';
 
     const distKm = computeRoadDistanceKm(origin, dest);
-    const flightDuration = isIntl
-      ? distKm > 4500
-        ? '8 h 30 min – 12 h'
-        : distKm > 2000
-          ? '3 h 30 min – 6 h'
-          : '2 h – 3 h 30 min'
-      : isIslandSpecial
-        ? '45 min – 2 h 30 min (vía CCS/PZO)'
-        : '45 min – 1 h 30 min';
-
     const flightDetail = isInteriorToIntl
       ? `Vuelo internacional con conexión coordinada desde ${origin.airportCode} hacia ${dest.airportCode} (vía CCS, Panamá o Bogotá).`
       : isIntl
         ? `Vuelo internacional ${origin.airportCode} → ${dest.airportCode} con verificación de escalas, equipaje y requisitos migratorios.`
         : isIslandSpecial
-          ? `Acceso aéreo exclusivo (${origin.airportCode} → ${dest.airportCode}) con conexión garantizada.`
+          ? `Acceso aéreo exclusivo (${origin.airportCode} → ${dest.airportCode}) coordinado por Grace.`
           : `Vuelo nacional ${origin.airportCode} → ${dest.airportCode}${origin.id !== 'ccs' && dest.id !== 'ccs' ? ' (directo o con escala corta en CCS según día)' : ' directo'}.`;
 
     options.push({
@@ -131,7 +157,6 @@ export function getAvailableTransportForRoute(
       label: isIntl ? 'Vuelo aéreo internacional' : 'Vuelo aéreo nacional',
       available: true,
       recommended: isIntl || isIslandSpecial || (!isPlcMargaritaPair && distKm > 280),
-      durationLabel: flightDuration,
       detail: flightDetail,
     });
   } else if (
@@ -147,7 +172,6 @@ export function getAvailableTransportForRoute(
       label: 'Vuelo aéreo + traslado al aeropuerto cercano',
       available: true,
       recommended: true,
-      durationLabel: 'Según conexión aérea',
       detail: `Coordinamos traslado terrestre al aeropuerto más cercano y enlace aéreo hacia ${dest.name}.`,
     });
   } else if (!isBothNational) {
@@ -158,7 +182,6 @@ export function getAvailableTransportForRoute(
       label: 'Traslado al aeropuerto + Vuelo internacional',
       available: true,
       recommended: true,
-      durationLabel: 'Conexión puerta a aeropuerto + vuelo',
       detail: `Coordinamos traslado privado desde/hacia ${localCity.name} hasta el aeropuerto (BLA o CCS) + vuelo a ${intlCity.name} (${intlCity.airportCode}).`,
     });
   }
@@ -171,7 +194,6 @@ export function getAvailableTransportForRoute(
       label: 'Traslado terrestre privado',
       available: true,
       recommended: !origin.hasAirport || !dest.hasAirport || roadKm <= 280,
-      durationLabel: `${formatRoadDuration(roadKm)} · ${roadKm} km`,
       detail: `Unidad ejecutiva privada puerta a puerta desde ${origin.name} hasta ${dest.name} (Sedán, Minivan o Van).`,
     });
   } else if (
@@ -185,7 +207,6 @@ export function getAvailableTransportForRoute(
       label: 'Traslado a Puerto La Cruz + Ferry a Margarita',
       available: true,
       recommended: false,
-      durationLabel: 'Ruta combinada terrestre + marítima',
       detail:
         'Grace coordina tu traslado terrestre hasta el terminal de Puerto La Cruz y el cruce en ferry hacia Punta de Piedras.',
     });
@@ -211,7 +232,7 @@ export const FLIGHT_BAGGAGE_OPTIONS: FlightBaggageOptionMeta[] = [
     shortLabel: 'Bolso personal (8 kg)',
     weightSpec: 'Hasta 8 kg · Bajo el asiento',
     includesLine: 'Mochila, cartera o morral compacto en cabina.',
-    idealFor: 'Viajes cortos de 1 a 3 días o tarifa básica.',
+    idealFor: 'Viajes cortos de 1 a 3 días.',
   },
   {
     id: 'mano',
@@ -255,7 +276,7 @@ export function buildFlightBrief(config: FlightConfig): ServiceBrief {
   const origin = getCityById(config.originCityId);
   const dest = getCityById(config.destinationCityId);
 
-  const sameCity = origin.id === dest.id;
+  const sameCity = !origin.id || !dest.id || origin.id === dest.id;
   const isIntl = origin.scope === 'internacional' || dest.scope === 'internacional';
   const bothHaveAirports = origin.hasAirport && dest.hasAirport;
 
@@ -269,7 +290,7 @@ export function buildFlightBrief(config: FlightConfig): ServiceBrief {
 
   const notes: string[] = [];
   if (sameCity) {
-    notes.push('Selecciona una ciudad de destino diferente a la de inicio para ver transportes disponibles.');
+    notes.push('Elige de dónde sales y a dónde vas para preparar tu solicitud.');
   } else {
     if (!bothHaveAirports) {
       notes.push(
@@ -278,7 +299,7 @@ export function buildFlightBrief(config: FlightConfig): ServiceBrief {
     }
     if (origin.id === 'plc' || dest.id === 'plc') {
       notes.push(
-        'Aeropuerto José Antonio Anzoátegui (BLA) está a 25–35 min de Puerto La Cruz; podemos sumar traslado privado.',
+        'Aeropuerto José Antonio Anzoátegui (BLA) es el más cercano a Puerto La Cruz; podemos sumar traslado privado.',
       );
     }
     if (isIntl) {
@@ -287,7 +308,7 @@ export function buildFlightBrief(config: FlightConfig): ServiceBrief {
       );
     } else {
       notes.push(
-        'Incluye asesoría de horarios vigentes en aerolíneas nacionales y verificación de franquicia de equipaje.',
+        'Grace te responde por chat los horarios, el precio y el equipaje permitido.',
       );
     }
     if (config.specialBaggage) {
@@ -362,9 +383,9 @@ export function buildFerryBrief(config: FerryConfig): ServiceBrief {
 
   const notes: string[] = [
     config.vehicleType !== 'ninguno'
-      ? 'Con vehículo debes presentarte en el terminal 3 horas antes de zarpar con título o carnet de circulación.'
-      : 'Pasajeros sin vehículo deben llegar 2 horas antes del zarpe con cédula de identidad vigente.',
-    'Grace verifica en tiempo real las salidas activas de las navieras en Puerto La Cruz y Guanta antes de confirmar tu compra.',
+      ? 'Con vehículo necesitas el título de propiedad o carnet de circulación.'
+      : 'Cada pasajero viaja con su cédula de identidad vigente.',
+    'Grace te confirma por chat el horario de zarpe, a qué hora presentarte y el precio con la naviera.',
   ];
 
   if (group.children > 0 || group.babies > 0) {
@@ -379,8 +400,8 @@ export function buildFerryBrief(config: FerryConfig): ServiceBrief {
     keyFacts: [
       { label: 'Modalidad', value: config.tripType === 'ida_vuelta' ? 'Ida y vuelta' : 'Solo ida' },
       {
-        label: 'Ventana',
-        value: config.scheduleSlot === 'manana' ? 'Mañana (07:00 – 08:30)' : 'Tarde (01:00 – 03:00)',
+        label: 'Preferencia',
+        value: config.scheduleSlot === 'manana' ? 'En la mañana' : 'En la tarde',
       },
       { label: 'Fechas', value: dateText },
       {
@@ -394,8 +415,7 @@ export function buildFerryBrief(config: FerryConfig): ServiceBrief {
 }
 
 export function buildHotelBrief(config: HotelConfig): ServiceBrief {
-  const destination =
-    HOTEL_DESTINATIONS.find((d) => d.id === config.destinationId) ?? HOTEL_DESTINATIONS[0];
+  const destination = getHotelDestination(config.destinationId);
   const tierOption =
     HOTEL_TIER_OPTIONS.find((t) => t.id === config.tier) ?? HOTEL_TIER_OPTIONS[3];
   const mealOption =
@@ -452,7 +472,7 @@ export function buildHotelBrief(config: HotelConfig): ServiceBrief {
   ];
 
   return {
-    headline: `Alojamiento en ${destination.name}`,
+    headline: destination.id ? `Alojamiento en ${destination.name}` : 'Elige el destino de tu hotel',
     summaryLine: `${tierOption.shortLabel} · ${nights} noche(s) · ${rooms} hab. · ${formatTravelerGroupShort(group)}`,
     keyFacts,
     advisoryNotes: notes,
@@ -501,14 +521,14 @@ export function buildTransferBrief(config: TransferConfig): ServiceBrief {
         summaryLine: preset.label,
         keyFacts: [
           { label: 'Modalidad', value: config.tripType === 'ida_vuelta' ? 'Ida y vuelta' : 'Solo ida' },
-          { label: 'Recorrido', value: `${preset.distanceLabel} (${preset.durationLabel})` },
+          { label: 'Recorrido', value: `${preset.distanceLabel} aprox.` },
           { label: 'Unidad', value: vehicleLabels[config.vehicleClass] },
           { label: 'Fechas', value: dateText },
           { label: 'Pasajeros', value: formatTravelerGroupShort(group) },
         ],
         advisoryNotes: [
           preset.note,
-          'Conductores verificados con seguimiento de puntualidad a nivel nacional.',
+          'Grace te confirma por chat la hora de recogida y el precio.',
           ...(capacityNote ? [capacityNote] : []),
           ...(babySeatNote ? [babySeatNote] : []),
         ],
@@ -545,7 +565,6 @@ export function buildTransferBrief(config: TransferConfig): ServiceBrief {
     dest.hasRoadAccess;
 
   const roadKm = computeRoadDistanceKm(origin, dest);
-  const durationLabel = formatRoadDuration(roadKm);
 
   if (!isRoadPossible) {
     return {
@@ -571,7 +590,7 @@ export function buildTransferBrief(config: TransferConfig): ServiceBrief {
     summaryLine: `${origin.name} → ${dest.name}`,
     keyFacts: [
       { label: 'Modalidad', value: config.tripType === 'ida_vuelta' ? 'Ida y vuelta' : 'Solo ida' },
-      { label: 'Recorrido', value: `${roadKm} km (${durationLabel})` },
+      { label: 'Recorrido', value: `${roadKm} km aprox.` },
       { label: 'Unidad', value: vehicleLabels[config.vehicleClass] },
       { label: 'Fechas', value: dateText },
       { label: 'Pasajeros', value: formatTravelerGroupShort(group) },
@@ -744,7 +763,7 @@ export function formatTripDossierText(
     });
     lines.push('');
     lines.push(
-      'Solicitud lista para verificación de disponibilidad y tarifas reales vigentes con Grace Tours.',
+      'Precio, horarios y disponibilidad: por confirmar con Grace.',
     );
   } else {
     lines.push('SERVICIOS: Consulta general de acompañamiento y asesoría de viaje.');

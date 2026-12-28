@@ -1,5 +1,7 @@
-import { ArrowRight, Clock, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { ArrowRight, Clock, Mail, MapPin } from 'lucide-react';
 import { GRACE_BRAND } from '../data/catalog';
+import { getWhatsAppLink } from '../utils/whatsapp';
+import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
 import { LiquidGlass } from './LiquidGlass';
 import { RevealOnScroll } from './RevealOnScroll';
 
@@ -37,9 +39,13 @@ export function ContactSection({ progress, onStart }: ContactSectionProps) {
                 {progress > 0 ? 'Continuar mi resumen' : 'Armar mi viaje'}
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
-              <a href={`https://wa.me/${GRACE_BRAND.whatsappNumber}`} target="_blank" rel="noopener noreferrer" className="btn-clear">
-                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+              <a href={getWhatsAppLink('Hola Grace, quiero hacerte una consulta sobre un viaje.')} target="_blank" rel="noopener noreferrer" className="btn-clear">
+                <WhatsAppIcon className="w-5 h-5" />
                 {GRACE_BRAND.whatsappDisplay}
+              </a>
+              <a href={GRACE_BRAND.instagramUrl} target="_blank" rel="noopener noreferrer" className="btn-clear">
+                <InstagramIcon className="w-5 h-5" />
+                {GRACE_BRAND.instagramHandle}
               </a>
             </div>
           </LiquidGlass>

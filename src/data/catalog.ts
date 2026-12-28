@@ -17,6 +17,9 @@ export const GRACE_BRAND = {
   whatsappNumber: '584166056648',
   whatsappDisplay: '+58 04166056648',
   email: 'asesoria@gracetours.ve',
+  instagramHandle: '@gracetour.ca',
+  instagramUrl: 'https://www.instagram.com/gracetour.ca?fqnt=MWJidnlnM213NzA0OQ==',
+  instagramEmbedUrl: 'https://www.instagram.com/gracetour.ca/embed/',
   hours: 'Lunes a Sábado · 8:30 a.m. a 6:30 p.m.',
 };
 
@@ -42,19 +45,19 @@ export const SERVICE_CATEGORY_META: Record<
   { label: string; shortLabel: string; description: string }
 > = {
   boleteria: {
-    label: 'Rutas y boletería aérea',
-    shortLabel: 'Rutas y Vuelos',
-    description: 'Elige cualquier ciudad de inicio y destino para ver todo el transporte disponible y preparar tu cotización.',
+    label: 'Boletos aéreos',
+    shortLabel: 'Boletos aéreos',
+    description: 'Escribe de dónde sales y a dónde vas, en cualquier parte del mundo.',
   },
   ferry: {
-    label: 'Ferris Puerto La Cruz',
-    shortLabel: 'Ferris PLC',
+    label: 'Ferry a Margarita',
+    shortLabel: 'Ferry',
     description: 'Pasajeros y vehículos en la ruta Puerto La Cruz – Punta de Piedras (Margarita).',
   },
   hoteleria: {
-    label: 'Hotelería',
-    shortLabel: 'Hotelería',
-    description: 'Hoteles, posadas y apartamentos en Venezuela, además de asesoría para reservas internacionales.',
+    label: 'Hoteles',
+    shortLabel: 'Hoteles',
+    description: 'Hoteles, posadas y apartamentos en cualquier destino.',
   },
   traslados: {
     label: 'Traslados terrestres',
@@ -693,7 +696,6 @@ export interface TransferRouteOption {
   id: string;
   label: string;
   distanceLabel: string;
-  durationLabel: string;
   note: string;
 }
 
@@ -702,78 +704,37 @@ export const TRANSFER_ROUTES: TransferRouteOption[] = [
     id: 'bla_plc',
     label: 'Aeropuerto Barcelona (BLA) ↔ Puerto La Cruz / Lechería',
     distanceLabel: '22 km',
-    durationLabel: '30 – 40 min',
     note: 'Monitoreo de llegada de vuelo y recepción directa en terminal.',
   },
   {
     id: 'plc_ferry',
     label: 'Hotel Puerto La Cruz / Lechería ↔ Terminal de Ferris (Guanta / Eulalia Buroz)',
     distanceLabel: '12 km',
-    durationLabel: '20 – 30 min',
-    note: 'Puntualidad coordinada con la ventana de chequeo previo al embarque.',
+    note: 'Coordinado con tu embarque.',
   },
   {
     id: 'plc_ccs',
     label: 'Puerto La Cruz / Barcelona ↔ Caracas o Aeropuerto Maiquetía (CCS)',
     distanceLabel: '315 km',
-    durationLabel: '4 h 30 min – 5 h 30 min',
     note: 'Unidad ejecutiva con aire acondicionado, chofer de confianza y paradas planificadas.',
   },
   {
     id: 'plc_mochima',
     label: 'Puerto La Cruz ↔ Pueblo de Mochima / Embarcadero',
     distanceLabel: '38 km',
-    durationLabel: '45 – 55 min',
     note: 'Ideal para grupos y familias que realizan paseos de día completo en el parque.',
   },
   {
     id: 'pmv_hoteles',
     label: 'Puerto Punta de Piedras o Aeropuerto (PMV) ↔ Hoteles Margarita',
     distanceLabel: '35 km',
-    durationLabel: '40 – 55 min',
     note: 'Cobertura a Porlamar, Pampatar, Playa El Agua y Playa El Yaque.',
   },
   {
     id: 'ccs_vln',
     label: 'Caracas / Maiquetía ↔ Valencia o Maracay',
     distanceLabel: '175 km',
-    durationLabel: '2 h 30 min – 3 h 15 min',
     note: 'Servicio puerta a puerta para ejecutivos o conexiones con vuelos internacionales.',
-  },
-];
-
-export const FERRY_SCHEDULES = [
-  {
-    id: 'am-express',
-    route: 'Puerto La Cruz → Punta de Piedras',
-    window: '07:00 a.m. – 08:30 a.m.',
-    transit: '2 h 45 min a 3 h 30 min',
-    boarding: 'Llegar 2 h antes (3 h con vehículo)',
-    type: 'Salida matutina recomendada',
-  },
-  {
-    id: 'pm-regular',
-    route: 'Puerto La Cruz → Punta de Piedras',
-    window: '01:00 p.m. – 03:00 p.m.',
-    transit: '3 h 30 min a 4 h 30 min',
-    boarding: 'Llegar 2 h antes (3 h con vehículo)',
-    type: 'Salida vespertina',
-  },
-  {
-    id: 'ret-am',
-    route: 'Punta de Piedras → Puerto La Cruz',
-    window: '08:00 a.m. – 10:00 a.m.',
-    transit: '2 h 45 min a 3 h 30 min',
-    boarding: 'Chequeo en terminal Punta de Piedras',
-    type: 'Retorno matutino',
-  },
-  {
-    id: 'ret-pm',
-    route: 'Punta de Piedras → Puerto La Cruz',
-    window: '03:00 p.m. – 05:00 p.m.',
-    transit: '3 h 30 min a 4 h 30 min',
-    boarding: 'Ideal para aprovechar la mañana en la isla',
-    type: 'Retorno vespertino',
   },
 ];
 
@@ -804,7 +765,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
       { day: 'Día 3', title: 'Recorrido panorámico y atardecer en Juan Griego', detail: 'Tiempo para compras, visita a playas del norte y atardecer en la bahía.' },
       { day: 'Día 4', title: 'Retorno coordinado a Puerto La Cruz', detail: 'Desayuno, salida hacia Punta de Piedras y travesía de regreso.' },
     ],
-    advisorTip: 'Si viajas con vehículo propio, indícalo en el configurador de Ferris para reservar el cupo vehicular con al menos 10 días de antelación.',
+    advisorTip: 'Si viajas con vehículo propio, indícalo al consultar tu ferry para que Grace pregunte por el cupo vehicular.',
   },
   {
     id: 'mochima-escapada',
@@ -827,8 +788,8 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
       'Asistencia de viaje nacional',
     ],
     itinerary: [
-      { day: 'Día 1', title: 'Traslado a Mochima y bienvenida costera', detail: 'Salida matutina desde Puerto La Cruz, check-in en posada y tarde en Playa Blanca.' },
-      { day: 'Día 2', title: 'Navegación por islas y snorkel', detail: 'Salida temprana para avistamiento de delfines y visita a 2 playas cristalinas.' },
+      { day: 'Día 1', title: 'Traslado a Mochima y bienvenida costera', detail: 'Salida desde Puerto La Cruz, check-in en posada y tarde en Playa Blanca.' },
+      { day: 'Día 2', title: 'Navegación por islas y snorkel', detail: 'Paseo para avistamiento de delfines y visita a 2 playas cristalinas.' },
       { day: 'Día 3', title: 'Mañana serena y retorno', detail: 'Desayuno frente a la bahía y traslado de vuelta a Puerto La Cruz.' },
     ],
     advisorTip: 'Perfecto para fines de semana largos o como extensión antes o después de un viaje laboral en Anzoátegui.',
@@ -859,7 +820,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
       { day: 'Día 3', title: 'Francisquí y tarde en el pueblo', detail: 'Snorkel en la piscina natural y cena de pesca fresca del día.' },
       { day: 'Día 4', title: 'Desayuno y vuelo de retorno', detail: 'Traslado a pista y coordinación de conexión hacia tu ciudad.' },
     ],
-    advisorTip: 'Los vuelos a Los Roques tienen límite estricto de equipaje blando (10 kg); Grace te envía la guía exacta antes de empacar.',
+    advisorTip: 'Los vuelos a Los Roques limitan el equipaje; Grace te envía la guía vigente antes de empacar.',
   },
   {
     id: 'canaima-tepuy',
@@ -887,7 +848,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
       { day: 'Día 3', title: 'Amanecer frente al Auyantepuy y regreso', detail: 'Retorno al campamento principal y tarde de descanso junto a la laguna.' },
       { day: 'Día 4', title: 'Mañana libre y vuelo de regreso', detail: 'Desayuno típico y traslado al aeropuerto de Canaima.' },
     ],
-    advisorTip: 'La temporada de lluvias (mayo a noviembre) garantiza caudal pleno para navegar al Salto Ángel; en temporada seca coordinamos sobrevuelo.',
+    advisorTip: 'La temporada de lluvias suele favorecer la navegación al Salto Ángel; Grace te dice qué conviene en tus fechas.',
   },
   {
     id: 'europa-madrid-asesoria',
@@ -930,7 +891,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     imageUrl: '/src/assets/images/pkg_margarita_beach.webp',
     imageAlt: 'Resort costero caribeño con palmeras y playa de arena blanca',
     summary:
-      'Comparamos vuelos, resorts todo incluido y traslados seguros para que compres con transparencia y sin sorpresas en tasas o visas.',
+      'Comparamos vuelos, resorts todo incluido y traslados seguros para que compres con toda la información.',
     includes: [
       'Asesoría de boletería aérea y mejores conexiones vigentes',
       '4 noches en resort todo incluido seleccionado según tu presupuesto',
@@ -941,7 +902,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
       { day: 'Día 1', title: 'Vuelo a Punta Cana y llegada al resort', detail: 'Orientación para E-Ticket migratorio y traslado directo al hotel.' },
       { day: 'Días 2–3', title: 'Descanso frente al mar y gastronomía ilimitada', detail: 'Disfrute del resort con sugerencias de restaurantes a la carta.' },
       { day: 'Día 4', title: 'Excursión opcional a Isla Saona', detail: 'Reserva recomendada con operador verificado.' },
-      { day: 'Día 5', title: 'Check-out y retorno a Venezuela', detail: 'Traslado al aeropuerto con holgura horaria.' },
+      { day: 'Día 5', title: 'Check-out y retorno a Venezuela', detail: 'Traslado al aeropuerto y vuelo de regreso.' },
     ],
     advisorTip: 'Verificamos contigo con antelación los requisitos migratorios vigentes para pasaportes venezolanos antes de emitir cualquier boleto.',
   },
@@ -952,7 +913,7 @@ export const REQUIREMENT_PROFILES: DestinationRequirementProfile[] = [
     id: 'nacional_ve',
     label: 'Viajes Nacionales (Venezuela)',
     regionSummary: 'Vuelos internos, ferris Puerto La Cruz ↔ Margarita y hotelería en el país',
-    leadTimeAdvice: 'Verifica documentos al menos 72 horas antes; para ferris con vehículo reserva con 10+ días.',
+    leadTimeAdvice: 'Revisa tus documentos con anticipación; Grace te confirma los requisitos vigentes.',
     items: [
       {
         id: 've-cedula',
@@ -975,7 +936,7 @@ export const REQUIREMENT_PROFILES: DestinationRequirementProfile[] = [
       {
         id: 've-equipaje',
         label: 'Revisión de franquicia de equipaje y horario de chequeo',
-        detail: 'Llegar 2 h antes para vuelos nacionales o ferry peatonal, y 3 h antes con vehículo.',
+        detail: 'Grace te confirma por chat el equipaje permitido y a qué hora presentarte.',
         mandatory: false,
       },
     ],
@@ -1033,7 +994,7 @@ export const REQUIREMENT_PROFILES: DestinationRequirementProfile[] = [
       {
         id: 'la-checkin',
         label: 'Formularios migratorios digitales previos (ej. Check-Mig Colombia)',
-        detail: 'Deben llenarse entre 72 horas y 1 hora antes del vuelo para agilizar el embarque.',
+        detail: 'Se llenan antes del vuelo; Grace te indica cuándo y cómo hacerlo.',
         mandatory: true,
       },
       {

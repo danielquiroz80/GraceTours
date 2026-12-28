@@ -7,35 +7,35 @@ const STEPS = [
     title: 'Armas tu viaje aquí',
     detail: 'Respondes seis preguntas y tu resumen sale ordenado, sin repetir datos por chat.',
     chat: [
-      { me: true, text: 'Hola Grace, soy María. Este es el resumen de mi viaje:\nRuta: Puerto La Cruz → Margarita\nFechas: agosto, 4 a 6 noches\nViajeros: 2 adultos, 1 niño (6 años)\nNecesito: ferry con vehículo y hotel 4★' },
+      { me: true, text: 'Hola Grace, soy María. Este es el resumen de mi viaje:\nRuta: Bogotá → Madrid\nFechas: agosto, 7 noches o más\nViajeros: 2 adultos, 1 niño (6 años)\nNecesito: boletos, hotel y seguro' },
       { me: false, text: 'Hola María, ya tengo todo lo que necesito para empezar a buscar.' },
     ],
   },
   {
-    title: 'Grace verifica cupos y tarifas',
-    detail: 'Consulta disponibilidad vigente en aerolíneas, navieras y hoteles, y te envía opciones comparadas.',
+    title: 'Grace busca y te responde',
+    detail: 'Por chat te da precios, horarios y disponibilidad, con opciones para comparar.',
     chat: [
-      { me: false, text: 'Revisé la naviera y tres hoteles para tus fechas. Te envío las opciones con lo que incluye cada una.' },
+      { me: false, text: 'Ya busqué vuelos y hoteles para tus fechas. Te envío las opciones con lo que incluye cada una.' },
       { me: true, text: 'Me gusta la segunda, ¿incluye desayuno?' },
-      { me: false, text: 'Sí, desayuno y traslado desde Punta de Piedras.' },
+      { me: false, text: 'Déjame confirmarlo con el hotel y te escribo.' },
     ],
   },
   {
     title: 'Compras acompañado',
     detail: 'Antes de pagar te explica equipaje, cambios, tasas y documentos.',
     chat: [
-      { me: false, text: 'Antes de pagar, revisemos la política de cambios y los papeles del carro.' },
+      { me: false, text: 'Antes de pagar, revisemos la política de cambios, el equipaje y tus pasaportes.' },
       { me: true, text: '¿El niño necesita algún permiso?' },
-      { me: false, text: 'Lleva su partida de nacimiento. Si viaja con uno solo de sus padres, también el permiso.' },
+      { me: false, text: 'Depende de con quién viaje. Te paso la lista de documentos para su caso.' },
     ],
   },
   {
     title: 'Te acompaña hasta el regreso',
     detail: 'Seguimiento del check-in, avisos de embarque y contacto directo si algo cambia.',
     chat: [
-      { me: false, text: 'Mañana sales temprano. Con vehículo, llega al terminal 3 horas antes.' },
+      { me: false, text: 'Mañana es tu vuelo. ¿Tienes a mano pasaportes y reservas?' },
       { me: true, text: 'Ya estamos en el hotel, todo perfecto.' },
-      { me: false, text: 'Qué bueno. Te escribo antes del retorno para confirmar el horario.' },
+      { me: false, text: 'Qué bueno. Te escribo antes del regreso.' },
     ],
   },
 ];

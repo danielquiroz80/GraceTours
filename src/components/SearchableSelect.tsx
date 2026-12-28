@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { FREE_CITY_PREFIX } from '../data/worldCities';
 import {
   filterSearchableOptions,
+  normalizeSearchText,
   type SearchableOption,
 } from '../utils/searchAndDate';
 
@@ -11,6 +13,8 @@ interface SearchableSelectProps {
   value: string;
   options: SearchableOption[];
   placeholder?: string;
+  /** Acepta un lugar escrito a mano que no esté en la lista */
+  allowCustom?: boolean;
   onChange: (value: string) => void;
 }
 
@@ -20,6 +24,7 @@ export function SearchableSelect({
   value,
   options,
   placeholder = 'Escribe para buscar ciudad o código...',
+  allowCustom = false,
   onChange,
 }: SearchableSelectProps) {
   const listboxId = useId();
@@ -27,18 +32,46 @@ export function SearchableSelect({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const selectedOption = useMemo(
-    () => options.find((opt) => opt.value === value) ?? options[0],
-    [options, value],
+    () =>
+      options.find((opt) => opt.value === value) ??
+      (allowCustom
+        ? value.startsWith(FREE_CITY_PREFIX)
+          ? { value, label: value.slice(FREE_CITY_PREFIX.length) }
+          : undefined
+        : options[0]),
+    [options, value, allowCustom],
   );
 
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
-  const filteredOptions = useMemo(
-    () => filterSearchableOptions(options, query),
-    [options, query],
-  );
+  const filteredOptions = useMemo(() => {
+    const matches: SearchableOption[] = filterSearchableOptions(options, query);
+    const typed = query.trim();
+    if (!allowCustom || typed.length < 2) return matches;
+    const key = normalizeSearchText(typed);
+    // Primero los lugares cuyo nombre empieza por lo escrito
+    const starts = (opt: SearchableOption) => normalizeSearchText(opt.label).startsWith(key);
+    const ordered = [...matches.filter(starts), ...matches.filter((opt) => !starts(opt))];
+    if (ordered.some((opt) => normalizeSearchText(opt.label) === key)) return ordered;
+    return [
+      ...ordered,
+      { value: `${FREE_CITY_PREFIX}${typed}`, label: `Usar «${typed}»`, group: 'Otro lugar' },
+    ];
+  }, [options, query, allowCustom]);
+
+  /** Lo que la persona dejó escrito al salir del campo también cuenta. */
+  function commitTyped() {
+    const typed = query.trim();
+    if (allowCustom && typed.length >= 2) {
+      const key = normalizeSearchText(typed);
+      const exact = options.find((opt) => normalizeSearchText(opt.label) === key);
+      onChange(exact ? exact.value : `${FREE_CITY_PREFIX}${typed}`);
+    }
+    setIsOpen(false);
+    setQuery('');
+  }
 
   // Group filtered options while preserving display order
   const groupedOptions = useMemo(() => {
@@ -63,13 +96,12 @@ export function SearchableSelect({
     if (!isOpen) return;
     function handleOutsideClick(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-        setQuery('');
+        commitTyped();
       }
     }
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isOpen]);
+  });
 
   useEffect(() => {
     setHighlightedIndex(0);
@@ -107,6 +139,8 @@ export function SearchableSelect({
       if (target) {
         selectOption(target);
       }
+    } else if (e.key === 'Tab' && isOpen) {
+      commitTyped();
     } else if (e.key === 'Escape') {
       setIsOpen(false);
       setQuery('');
@@ -127,7 +161,7 @@ export function SearchableSelect({
 
       <div className="relative flex items-center">
         <Search
-          className="w-4 h-4 text-[#486361] pointer-events-none absolute left-3"
+          className="w-4 h-4 text-[#486361] pointer-events-none absolute left-3 z-10"
           aria-hidden="true"
         />
 
@@ -144,7 +178,7 @@ export function SearchableSelect({
           placeholder={
             isOpen
               ? selectedOption
-                ? `Actual: ${selectedOption.label} — escribe para buscar...`
+                ? `${selectedOption.label} (escribe para cambiar)`
                 : placeholder
               : selectedOption?.label ?? placeholder
           }
@@ -212,7 +246,9 @@ export function SearchableSelect({
             <span>
               {query.trim()
                 ? `${filteredOptions.length} resultado${filteredOptions.length === 1 ? '' : 's'}`
-                : `${options.length} destinos disponibles — escribe para filtrar`}
+                : allowCustom
+                  ? 'Escribe cualquier ciudad del mundo'
+                  : `${options.length} opciones, escribe para filtrar`}
             </span>
           </div>
 

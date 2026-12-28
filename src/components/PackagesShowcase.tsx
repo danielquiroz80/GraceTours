@@ -14,6 +14,8 @@ import { RevealOnScroll } from './RevealOnScroll';
 import { TravelerCountSelector } from './TravelerCountSelector';
 
 interface PackagesShowcaseProps {
+  /** Los nacionales viven en la zona local; los internacionales, en su propia sección */
+  scope: TravelPackage['scope'];
   onAddItem: (item: Omit<TripPlanItem, 'id' | 'createdAt'>) => void;
   onOpenPlan: () => void;
   onTravelerGroupChange?: (group: TravelerGroup) => void;
@@ -21,36 +23,35 @@ interface PackagesShowcaseProps {
   onStart: (cityId?: string) => void;
 }
 
-type Filter = 'todos' | 'nacional' | 'internacional' | TravelPackage['style'];
+type Filter = 'todos' | TravelPackage['style'];
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'todos', label: 'Todos' },
-  { id: 'nacional', label: 'Venezuela' },
-  { id: 'internacional', label: 'Internacional' },
   { id: 'playa', label: 'Playa' },
   { id: 'relax', label: 'Relax' },
   { id: 'aventura', label: 'Aventura' },
-  { id: 'ciudad', label: 'Ciudad' },
 ];
 
 const matches = (pkg: TravelPackage, filter: Filter) =>
-  filter === 'todos' || pkg.scope === filter || pkg.style === filter;
+  filter === 'todos' || pkg.style === filter;
 
 export function PackagesShowcase({
+  scope,
   onAddItem,
   onOpenPlan,
   onTravelerGroupChange,
   onSceneChange,
   onStart,
 }: PackagesShowcaseProps) {
+  const packages = TRAVEL_PACKAGES.filter((p) => p.scope === scope);
   const [filter, setFilter] = useState<Filter>('todos');
-  const [selectedId, setSelectedId] = useState(TRAVEL_PACKAGES[0].id);
+  const [selectedId, setSelectedId] = useState(packages[0].id);
   const [day, setDay] = useState(0);
   const [group, setGroup] = useState<TravelerGroup>(() => createTravelerGroup(2, 0, 0));
   const [addedId, setAddedId] = useState<string | null>(null);
 
-  const visible = TRAVEL_PACKAGES.filter((pkg) => matches(pkg, filter));
-  const pkg = TRAVEL_PACKAGES.find((p) => p.id === selectedId) ?? TRAVEL_PACKAGES[0];
+  const visible = packages.filter((pkg) => matches(pkg, filter));
+  const pkg = packages.find((p) => p.id === selectedId) ?? packages[0];
   const stop = pkg.itinerary[Math.min(day, pkg.itinerary.length - 1)];
 
   function select(next: TravelPackage) {
@@ -62,7 +63,7 @@ export function PackagesShowcase({
   function applyFilter(next: Filter) {
     setFilter(next);
     if (!matches(pkg, next)) {
-      const first = TRAVEL_PACKAGES.find((p) => matches(p, next));
+      const first = packages.find((p) => matches(p, next));
       if (first) select(first);
     }
   }
@@ -82,15 +83,23 @@ export function PackagesShowcase({
     setAddedId(pkg.id);
   }
 
-  return (
-    <section id="paquetes" data-section className="py-24 lg:py-28">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  const showcase = (
+      <>
         <RevealOnScroll variant="blur-rise">
           <div className="on-photo text-white">
+            {scope === 'internacional' && (
+            <>
             <h2 className="max-w-2xl font-display font-bold text-balance text-4xl sm:text-5xl leading-[1.05] tracking-tight">
-              Recorre cada paquete día por día
+              Viajes internacionales con todo pensado
             </h2>
-            <div role="group" aria-label="Filtrar paquetes" className="mt-6 flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+            <p className="mt-3 text-lg text-white/85 max-w-xl">
+              Son ideas para empezar. Grace las ajusta a tu ciudad de salida, tus fechas y tu
+              presupuesto.
+            </p>
+            </>
+            )}
+            {scope === 'nacional' && (
+            <div role="group" aria-label="Filtrar escapadas" className="mt-6 flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
               {FILTERS.map((option) => (
                 <button
                   key={option.id}
@@ -105,6 +114,7 @@ export function PackagesShowcase({
                 </button>
               ))}
             </div>
+            )}
 
             <div className="mt-4 flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-1 py-2 snap-x scroll-px-4">
               {visible.map((item) => {
@@ -163,7 +173,7 @@ export function PackagesShowcase({
           <div className="p-3 sm:p-6 flex flex-col text-[#0D2625]">
             <div key={pkg.id} className="animate-glass-panel">
               <h3 className="font-display font-bold text-2xl sm:text-3xl leading-tight">{pkg.title}</h3>
-              <p className="mt-1.5 text-[15px] font-medium text-[#00695C]">{pkg.destination} · {pkg.durationLabel}</p>
+              <p className="mt-1.5 text-[15px] font-medium text-[#00695C]">{pkg.destination} · {pkg.durationLabel} (ajustable)</p>
               <p className="mt-3 leading-relaxed text-[#3A5553]">{pkg.summary}</p>
               <ul className="mt-4 space-y-2 text-[15px]">
                 {pkg.includes.map((include) => (
@@ -203,10 +213,17 @@ export function PackagesShowcase({
                   {addedId === pkg.id ? 'Agregado, ver mi plan' : 'Agregar a mi plan'}
                 </button>
               </div>
+              <p className="text-sm text-[#486361]">Precio, horarios y cupos: te los da Grace por chat.</p>
             </div>
           </div>
         </LiquidGlass>
-      </div>
+      </>
+  );
+
+  if (scope === 'nacional') return showcase;
+  return (
+    <section id="paquetes" data-section className="py-20 lg:py-24">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">{showcase}</div>
     </section>
   );
 }

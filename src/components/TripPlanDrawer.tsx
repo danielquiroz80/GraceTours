@@ -230,7 +230,7 @@ export function TripPlanDrawer({
                   Tu resumen está listo para Grace
                 </h3>
                 <p className="text-sm text-[#486361] mt-2 leading-relaxed">
-                  Envía este resumen por WhatsApp o cópialo para recibir confirmación de tarifas
+                  Envía este resumen por WhatsApp o cópialo para recibir precio y horarios
                   vigentes, disponibilidad real y opciones de compra segura.
                 </p>
 

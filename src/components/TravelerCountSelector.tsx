@@ -192,7 +192,7 @@ export function TravelerCountSelector({
               ))}
             </div>
             <p className="text-[10px] text-[#486361] leading-snug">
-              Tarifa de niño o bebé sujeta a políticas de cada hotel o aerolínea.
+              Las condiciones para niños y bebés dependen de cada hotel o aerolínea.
             </p>
           </div>
         )}

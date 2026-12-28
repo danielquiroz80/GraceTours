@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { ContactSection } from './components/ContactSection';
-import { FerrySpotlight } from './components/FerrySpotlight';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
+import { InstagramSection } from './components/InstagramSection';
+import { LocalZone, type LocalTab } from './components/LocalZone';
 import { PackagesShowcase } from './components/PackagesShowcase';
 import { ProcessSection } from './components/ProcessSection';
 import { RequirementsChecklist } from './components/RequirementsChecklist';
 import { SceneBackdrop, type Scene } from './components/SceneBackdrop';
-import { ServiceConfigurator } from './components/ServiceConfigurator';
+import {
+  ServiceConfigurator,
+  type ConfigurableService,
+  type RouteSeed,
+} from './components/ServiceConfigurator';
 import { SummaryDock } from './components/SummaryDock';
 import { TripAssistant } from './components/TripAssistant';
 import { TripPlanDrawer } from './components/TripPlanDrawer';
+import { WhatsAppButton } from './components/WhatsAppButton';
 import { TRAVEL_PACKAGES } from './data/catalog';
 import {
   FEATURED_DESTINATIONS,
@@ -29,8 +35,11 @@ import {
   EMPTY_BRIEF,
   getBriefDateLabel,
   getBriefProgress,
+  SUGGEST_DESTINATION,
   getRequirementProfile,
+  getBriefLines,
   getSuggestedServices,
+  isFerryRoute,
   type TripBrief,
 } from './utils/tripBrief';
 import { createTravelerGroup, type TravelerGroup } from './utils/travelerCount';
@@ -38,7 +47,7 @@ import { createTravelerGroup, type TravelerGroup } from './utils/travelerCount';
 const STORAGE_KEYS = {
   planItems: 'gracetours_plan_items_v1',
   checkedReqs: 'gracetours_checked_reqs_v1',
-  brief: 'gracetours_trip_brief_v1',
+  brief: 'gracetours_trip_brief_v2',
   dossiers: 'gracetours_submitted_dossiers_v1',
 };
 
@@ -53,7 +62,9 @@ function readStorage<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<Exclude<ServiceCategory, 'paquetes'>>('boleteria');
+  const [worldTab, setWorldTab] = useState<ConfigurableService | null>(null);
+  const [localTab, setLocalTab] = useState<LocalTab>('ferry');
+  const [routeSeed, setRouteSeed] = useState<RouteSeed | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [autoEstimatedDate, setAutoEstimatedDate] = useState('');
   const [syncedTravelers, setSyncedTravelers] = useState<TravelerGroup>(() =>
@@ -70,8 +81,10 @@ export default function App() {
   const [heroDestination, setHeroDestination] = useState<FeaturedDestination>(
     FEATURED_DESTINATIONS[0],
   );
-  const [heroOrigin, setHeroOrigin] = useState<Scene['origin']>();
-  const [packageImage, setPackageImage] = useState(TRAVEL_PACKAGES[0].imageUrl);
+  const [packageImage, setPackageImage] = useState(
+    TRAVEL_PACKAGES.find((p) => p.scope === 'internacional')?.imageUrl ?? '',
+  );
+  const [getawayImage, setGetawayImage] = useState(TRAVEL_PACKAGES[0].imageUrl);
   const [activeSection, setActiveSection] = useState('inicio');
 
   const [planItems, setPlanItems] = useState<TripPlanItem[]>(() =>
@@ -116,12 +129,28 @@ export default function App() {
     };
   }, []);
 
+  function openLocal(tab: LocalTab = localTab) {
+    setLocalTab(tab);
+    document.getElementById('local')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function handleSendRoute(seed: RouteSeed) {
+    setRouteSeed(seed);
+    handleSelectService(
+      seed.mode === 'vuelo' ? 'boleteria' : seed.mode === 'ferry' ? 'ferry' : 'traslados',
+    );
+  }
+
   function handleSelectService(category: ServiceCategory) {
     if (category === 'paquetes') {
       document.getElementById('paquetes')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    setActiveTab(category);
+    if (category === 'ferry' || category === 'traslados') {
+      openLocal(category);
+      return;
+    }
+    setWorldTab(category);
     document.getElementById('planificador')?.scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -199,27 +228,25 @@ export default function App() {
     if (briefDateLabel) setAutoEstimatedDate(briefDateLabel);
   }, [briefDateLabel]);
 
-  const handleHeroSelect = useCallback(
-    (destination: FeaturedDestination, origin?: Scene['origin']) => {
-      setHeroOrigin(origin);
-      setHeroDestination(destination);
-    },
-    [],
-  );
+  function handleRouteChange({ origin, destination }: { origin: string; destination: string }) {
+    setBrief((prev) => ({
+      ...prev,
+      originCityId: origin,
+      destination,
+      services: prev.servicesTouched
+        ? prev.services.filter((s) => s !== 'ferry' || isFerryRoute(origin, destination))
+        : getSuggestedServices(destination, origin),
+    }));
+  }
 
   function scrollToAssistant() {
     document.getElementById('asistente')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   function handleStartAssistant(cityId?: string) {
-    if (cityId) {
-      setBrief((prev) => ({
-        ...prev,
-        destination: cityId,
-        services: prev.servicesTouched ? prev.services : getSuggestedServices(cityId),
-      }));
-      setAssistantStep(1);
-    }
+    const destination = cityId ?? brief.destination;
+    if (cityId) handleRouteChange({ origin: brief.originCityId, destination: cityId });
+    setAssistantStep(brief.originCityId && destination ? 1 : 0);
     scrollToAssistant();
   }
 
@@ -230,12 +257,14 @@ export default function App() {
   }
 
   const scene = useMemo<Scene>(() => {
-    if (activeSection === 'inicio') return { image: heroDestination.imageUrl, origin: heroOrigin };
+    if (activeSection === 'inicio') return { image: heroDestination.imageUrl };
     if (activeSection === 'paquetes') return { image: packageImage };
-    if (activeSection === 'ferris') return { image: FERRY_SCENE };
+    if (activeSection === 'local') {
+      return { image: localTab === 'escapadas' ? getawayImage : FERRY_SCENE };
+    }
     const chosen = FEATURED_DESTINATIONS.find((d) => d.cityId === brief.destination);
     return { image: (chosen ?? heroDestination).imageUrl };
-  }, [activeSection, heroDestination, heroOrigin, packageImage, brief.destination]);
+  }, [activeSection, heroDestination, packageImage, localTab, getawayImage, brief.destination]);
 
   return (
     <div className="relative min-h-screen flex flex-col text-[#0D2625] overflow-x-clip">
@@ -251,8 +280,13 @@ export default function App() {
         <HeroSection
           selected={heroDestination}
           isActive={activeSection === 'inicio'}
-          onSelect={handleHeroSelect}
-          onStart={handleStartAssistant}
+          origin={brief.originCityId}
+          destination={brief.destination === SUGGEST_DESTINATION ? '' : brief.destination}
+          onSelect={setHeroDestination}
+          onRouteChange={handleRouteChange}
+          onStart={() => handleStartAssistant()}
+          onSelectService={handleSelectService}
+          onOpenLocal={() => openLocal()}
         />
 
         <TripAssistant
@@ -260,6 +294,8 @@ export default function App() {
           step={assistantStep}
           onStepChange={setAssistantStep}
           onChange={handleBriefChange}
+          onRouteChange={handleRouteChange}
+          onOpenLocal={() => openLocal()}
           onReset={() => setBrief({ ...EMPTY_BRIEF, name: brief.name })}
           items={planItems}
           checkedReqs={checkedReqs}
@@ -267,9 +303,24 @@ export default function App() {
           onDetailService={handleSelectService}
         />
 
-        <ProcessSection />
+        <ServiceConfigurator
+          area="mundo"
+          activeTab={worldTab}
+          onTabChange={setWorldTab}
+          onSendRoute={handleSendRoute}
+          routeSeed={routeSeed}
+          onOpenLocal={() => openLocal('traslados')}
+          briefOrigin={brief.originCityId}
+          briefDestination={brief.destination === SUGGEST_DESTINATION ? '' : brief.destination}
+          onAddItem={handleAddPlanItem}
+          onOpenPlan={() => setIsDrawerOpen(true)}
+          planCount={planItems.length}
+          onDateSummaryChange={setAutoEstimatedDate}
+          onTravelerGroupChange={setSyncedTravelers}
+        />
 
         <PackagesShowcase
+          scope="internacional"
           onAddItem={handleAddPlanItem}
           onOpenPlan={() => setIsDrawerOpen(true)}
           onTravelerGroupChange={setSyncedTravelers}
@@ -277,17 +328,38 @@ export default function App() {
           onStart={handleStartAssistant}
         />
 
-        <FerrySpotlight onConfigureFerry={() => handleSelectService('ferry')} />
+        <InstagramSection />
 
-        <ServiceConfigurator
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          onAddItem={handleAddPlanItem}
-          onOpenPlan={() => setIsDrawerOpen(true)}
-          planCount={planItems.length}
-          onDateSummaryChange={setAutoEstimatedDate}
-          onTravelerGroupChange={setSyncedTravelers}
+        <LocalZone
+          tab={localTab}
+          onTabChange={setLocalTab}
+          services={
+            <ServiceConfigurator
+              area="local"
+              activeTab={localTab === 'traslados' ? 'traslados' : 'ferry'}
+              onTabChange={handleSelectService}
+              onSendRoute={handleSendRoute}
+              routeSeed={routeSeed}
+              onAddItem={handleAddPlanItem}
+              onOpenPlan={() => setIsDrawerOpen(true)}
+              planCount={planItems.length}
+              onDateSummaryChange={setAutoEstimatedDate}
+              onTravelerGroupChange={setSyncedTravelers}
+            />
+          }
+          getaways={
+            <PackagesShowcase
+              scope="nacional"
+              onAddItem={handleAddPlanItem}
+              onOpenPlan={() => setIsDrawerOpen(true)}
+              onTravelerGroupChange={setSyncedTravelers}
+              onSceneChange={setGetawayImage}
+              onStart={handleStartAssistant}
+            />
+          }
         />
+
+        <ProcessSection />
 
         <RequirementsChecklist
           checkedIds={checkedReqs}
@@ -304,6 +376,15 @@ export default function App() {
 
       {!isDrawerOpen && !toastItem && !['inicio', 'asistente', 'contacto'].includes(activeSection) && (
         <SummaryDock brief={brief} onContinue={handleContinueAssistant} />
+      )}
+
+      {!isDrawerOpen && (
+        <WhatsAppButton
+          message={[
+            'Hola Grace, estoy viendo tu página y quiero hacerte una consulta.',
+            ...getBriefLines(brief),
+          ].join('\n')}
+        />
       )}
 
       <TripPlanDrawer
@@ -327,7 +408,7 @@ export default function App() {
           key={toastItem.id}
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[370px] z-50 liquid-glass-toast animate-toast-in rounded-2xl p-4"
+          className="fixed bottom-24 right-4 left-4 sm:left-auto sm:right-6 sm:w-[370px] z-50 liquid-glass-toast animate-toast-in rounded-2xl p-4"
         >
           <div className="flex items-start gap-3">
             <span className="liquid-glass-icon w-9 h-9 rounded-xl flex items-center justify-center text-[#00695C] shrink-0">

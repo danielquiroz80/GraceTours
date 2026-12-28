@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Briefcase, Menu, X } from 'lucide-react';
 import { GRACE_BRAND } from '../data/catalog';
+import { InstagramIcon } from './BrandIcons';
 import { LiquidGlass } from './LiquidGlass';
 
 interface HeaderProps {
@@ -11,10 +12,10 @@ interface HeaderProps {
 
 const NAV_LINKS = [
   { href: '#asistente', label: 'Arma tu viaje' },
-  { href: '#proceso', label: 'Cómo trabaja Grace' },
-  { href: '#paquetes', label: 'Paquetes' },
-  { href: '#ferris', label: 'Ferris' },
   { href: '#planificador', label: 'Servicios' },
+  { href: '#paquetes', label: 'Paquetes' },
+  { href: '#local', label: 'Ferry y Venezuela' },
+  { href: '#proceso', label: 'Cómo trabaja' },
   { href: '#requisitos', label: 'Documentos' },
 ];
 
@@ -85,7 +86,16 @@ export function Header({ planCount, activeSection, onOpenPlan }: HeaderProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <a
+            href={GRACE_BRAND.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Instagram ${GRACE_BRAND.instagramHandle}`}
+            className="w-12 h-12 grid place-items-center rounded-full text-white hover:bg-white/15"
+          >
+            <InstagramIcon className="w-6 h-6" />
+          </a>
           <button
             type="button"
             onClick={onOpenPlan}

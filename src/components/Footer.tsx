@@ -8,12 +8,12 @@ interface FooterProps {
 }
 
 const FOOTER_SERVICES: { category: ServiceCategory; label: string }[] = [
-  { category: 'boleteria', label: 'Rutas y boletería aérea' },
-  { category: 'ferry', label: 'Ferris Puerto La Cruz' },
-  { category: 'hoteleria', label: 'Hotelería nacional e internacional' },
+  { category: 'boleteria', label: 'Boletos aéreos' },
+  { category: 'ferry', label: 'Ferry a Margarita' },
+  { category: 'hoteleria', label: 'Hoteles' },
   { category: 'traslados', label: 'Traslados terrestres' },
   { category: 'seguros', label: 'Seguros de viaje' },
-  { category: 'paquetes', label: 'Paquetes turísticos' },
+  { category: 'paquetes', label: 'Paquetes internacionales' },
 ];
 
 export function Footer({ onSelectService }: FooterProps) {
@@ -71,6 +71,17 @@ export function Footer({ onSelectService }: FooterProps) {
                     {GRACE_BRAND.whatsappDisplay}
                   </a>
                 </li>
+                <li>
+                  Instagram:{' '}
+                  <a
+                    href={GRACE_BRAND.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#FFD6A3] hover:text-white underline underline-offset-2"
+                  >
+                    {GRACE_BRAND.instagramHandle}
+                  </a>
+                </li>
                 <li>Correo: {GRACE_BRAND.email}</li>
               </ul>
             </div>
@@ -81,7 +92,7 @@ export function Footer({ onSelectService }: FooterProps) {
             className="stagger-item pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/75 text-center sm:text-left"
           >
             <p>© {new Date().getFullYear()} {GRACE_BRAND.name}. Todos los derechos reservados.</p>
-            <p>Sin pagos en línea. Grace consulta disponibilidad y tarifas reales vigentes antes de cada reserva.</p>
+            <p>Sin pagos en línea. Precios, horarios y disponibilidad se confirman por chat con Grace.</p>
           </div>
         </RevealOnScroll>
       </div>

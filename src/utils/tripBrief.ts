@@ -4,7 +4,6 @@ import {
   REQUIREMENT_PROFILES,
   SERVICE_CATEGORY_META,
 } from '../data/catalog';
-import { FEATURED_DESTINATIONS } from '../data/destinations';
 import type {
   AdvisoryFormData,
   BudgetPreference,
@@ -37,7 +36,7 @@ export type BriefReason =
   | 'visita';
 
 export interface TripBrief {
-  /** '' sin elegir, 'sugerir' o un id de ALL_CITIES */
+  /** '' sin elegir, 'sugerir', un id de ALL_CITIES o un lugar escrito a mano */
   destination: string;
   originCityId: string;
   dateMode: BriefDateMode;
@@ -61,7 +60,7 @@ export interface TripBrief {
 
 export const EMPTY_BRIEF: TripBrief = {
   destination: '',
-  originCityId: 'plc',
+  originCityId: '',
   dateMode: '',
   startDate: '',
   endDate: '',
@@ -102,19 +101,36 @@ export const VEHICLE_LABELS: Record<FerryConfig['vehicleType'], string> = {
   pickup: 'Pickup',
 };
 
-export function getSuggestedServices(destination: string): ServiceCategory[] {
+/** El ferry solo existe entre Oriente y Margarita. */
+export function isFerryRoute(origin: string, destination: string): boolean {
+  const ports = ['plc', 'cumana'];
+  return (
+    (ports.includes(origin) && destination === 'margarita') ||
+    (origin === 'margarita' && ports.includes(destination))
+  );
+}
+
+export function getSuggestedServices(destination: string, origin = ''): ServiceCategory[] {
   if (!destination || destination === SUGGEST_DESTINATION) return [];
-  const featured = FEATURED_DESTINATIONS.find((d) => d.cityId === destination);
-  if (featured) return featured.services;
+  if (isFerryRoute(origin, destination)) return ['ferry', 'hoteleria', 'traslados'];
   const city = getCityById(destination);
   if (city.scope === 'internacional') return ['boleteria', 'hoteleria', 'seguros'];
-  return city.hasAirport ? ['boleteria', 'hoteleria'] : ['traslados', 'hoteleria'];
+  const fromAbroad = Boolean(origin) && getCityById(origin).scope === 'internacional';
+  if (city.hasAirport) return ['boleteria', 'hoteleria'];
+  return fromAbroad ? ['boleteria', 'traslados', 'hoteleria'] : ['traslados', 'hoteleria'];
 }
 
 export function getBriefDestinationLabel(brief: TripBrief): string {
   if (!brief.destination) return '';
   if (brief.destination === SUGGEST_DESTINATION) return 'Que Grace me sugiera';
-  return getCityById(brief.destination).name;
+  return getBriefPlace(brief.destination);
+}
+
+/** Nombre con país o estado, para que Grace no tenga que adivinar la ciudad. */
+export function getBriefPlace(cityId: string): string {
+  if (!cityId) return 'origen por definir';
+  const city = getCityById(cityId);
+  return city.region ? `${city.name}, ${city.region}` : city.name;
 }
 
 export function formatMonthKey(month: string): string {
@@ -150,6 +166,12 @@ export function getServiceDetail(brief: TripBrief, service: ServiceCategory): st
   return '';
 }
 
+const SCHENGEN_COUNTRIES = [
+  'España', 'Portugal', 'Francia', 'Italia', 'Países Bajos', 'Bélgica', 'Alemania', 'Suiza',
+  'Austria', 'República Checa', 'Hungría', 'Polonia', 'Grecia', 'Dinamarca', 'Suecia', 'Noruega',
+  'Finlandia',
+];
+
 export function getRequirementProfile(
   destination: string,
 ): DestinationRequirementProfile | undefined {
@@ -157,14 +179,14 @@ export function getRequirementProfile(
   const city = getCityById(destination);
   let id = '';
   if (city.scope === 'nacional') id = 'nacional_ve';
-  else if (['España', 'Portugal'].includes(city.region)) id = 'europa_schengen';
+  else if (SCHENGEN_COUNTRIES.includes(city.region)) id = 'europa_schengen';
   else if (['Colombia', 'Panamá'].includes(city.region)) id = 'latam_caribe';
   else if (city.region === 'Estados Unidos') id = 'usa';
   return REQUIREMENT_PROFILES.find((p) => p.id === id);
 }
 
 export const BRIEF_STEPS = [
-  { id: 'destino', label: 'Destino' },
+  { id: 'destino', label: 'Ruta' },
   { id: 'fechas', label: 'Fechas' },
   { id: 'viajeros', label: 'Viajeros' },
   { id: 'servicios', label: 'Servicios' },
@@ -176,7 +198,7 @@ export type BriefStepId = (typeof BRIEF_STEPS)[number]['id'];
 
 export function getBriefCompletion(brief: TripBrief): Record<BriefStepId, boolean> {
   return {
-    destino: Boolean(brief.destination),
+    destino: Boolean(brief.originCityId && brief.destination),
     fechas: Boolean(getBriefDateLabel(brief)),
     viajeros: brief.travelersConfirmed,
     servicios: brief.servicesTouched && brief.services.length > 0,
@@ -202,8 +224,8 @@ export function getPendingLabels(brief: TripBrief): string[] {
 export function getBriefLines(brief: TripBrief, checkedReqs: string[] = []): string[] {
   const lines: string[] = [];
   const destination = getBriefDestinationLabel(brief);
-  if (destination) {
-    lines.push(`*Ruta:* ${getCityById(brief.originCityId).name} → ${destination}`);
+  if (destination || brief.originCityId) {
+    lines.push(`*Ruta:* ${getBriefPlace(brief.originCityId)} → ${destination || 'por definir'}`);
   }
   const dates = getBriefDateLabel(brief);
   if (dates) lines.push(`*Fechas:* ${dates}`);
@@ -254,6 +276,7 @@ export function formatBriefMessage(
   const pending = getPendingLabels(brief);
   if (pending.length > 0) lines.push('', `*Por definir contigo:* ${pending.join(', ')}`);
   if (brief.notes.trim()) lines.push('', `*Nota:* ${brief.notes.trim()}`);
+  lines.push('', '¿Me confirmas precios, horarios y disponibilidad?');
   return lines.join('\n');
 }
 

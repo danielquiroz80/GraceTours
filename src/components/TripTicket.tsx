@@ -4,6 +4,7 @@ import {
   REASON_LABELS,
   getBriefDateLabel,
   getBriefDestinationLabel,
+  getBriefPlace,
   getBriefProgress,
   type TripBrief,
 } from '../utils/tripBrief';
@@ -44,7 +45,7 @@ export function TripTicket({ brief, planCount, finished }: TripTicketProps) {
   const known = Boolean(brief.destination) && brief.destination !== 'sugerir';
   const destination = known ? getCityById(brief.destination) : undefined;
   const RouteIcon = brief.services.includes('ferry') ? Ship : brief.services.includes('boleteria') || !known ? Plane : Car;
-  const code = (city: typeof origin) => city.airportCode ?? city.name.replace('Parque Nacional ', '').slice(0, 3).toUpperCase();
+  const code = (city: typeof origin) => !city.id ? '?' : city.airportCode ?? city.name.replace('Parque Nacional ', '').slice(0, 3).toUpperCase();
 
   return (
     <LiquidGlass as="aside" tone="deep" aria-label="Resumen de tu viaje" className="rounded-[28px] text-white overflow-hidden">
@@ -69,7 +70,7 @@ export function TripTicket({ brief, planCount, finished }: TripTicketProps) {
           </p>
         </div>
         <div className="mt-2 flex justify-between gap-6 text-sm text-white/80">
-          <span className="min-w-0">{origin.name}</span>
+          <span className="min-w-0">{origin.id ? getBriefPlace(origin.id) : 'Tu origen'}</span>
           <span className="min-w-0 text-right">{getBriefDestinationLabel(brief) || 'Tu destino'}</span>
         </div>
       </div>

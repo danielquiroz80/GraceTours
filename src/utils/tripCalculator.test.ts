@@ -94,7 +94,7 @@ test('buildFerryBrief reflects vehicle check-in rules, seniors, children, and ba
 
   assert.ok(withSuvRoundTrip.keyFacts.some((f) => f.value.includes('Camioneta / SUV')));
   assert.ok(withSuvRoundTrip.keyFacts.some((f) => f.value.includes('1 3ra edad')));
-  assert.ok(withSuvRoundTrip.advisoryNotes.some((n) => n.includes('3 horas antes')));
+  assert.ok(withSuvRoundTrip.advisoryNotes.some((n) => n.includes('título de propiedad')));
   assert.ok(withSuvRoundTrip.advisoryNotes.some((n) => n.includes('naviera')));
 });
 

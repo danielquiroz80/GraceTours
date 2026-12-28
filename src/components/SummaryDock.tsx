@@ -12,7 +12,7 @@ export function SummaryDock({ brief, onContinue }: SummaryDockProps) {
   const progress = getBriefProgress(brief);
   const destination = getBriefDestinationLabel(brief);
   return (
-    <div className="on-photo fixed inset-x-0 bottom-4 z-30 px-4 flex justify-center pointer-events-none">
+    <div className="on-photo fixed inset-x-0 bottom-4 z-30 pl-4 pr-24 sm:px-4 flex justify-start sm:justify-center pointer-events-none">
       <LiquidGlass tone="solid" bezel={18} strength={46} className="animate-toast-in pointer-events-auto rounded-full text-white">
         <button type="button" onClick={onContinue} className="min-h-14 pl-3 pr-5 flex items-center gap-3 rounded-full cursor-pointer">
           <svg viewBox="0 0 40 40" className="w-10 h-10 -rotate-90 shrink-0" aria-hidden="true">

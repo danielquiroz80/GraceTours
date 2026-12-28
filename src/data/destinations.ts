@@ -30,7 +30,7 @@ export const FEATURED_DESTINATIONS: FeaturedDestination[] = [
     cityId: 'mochima',
     name: 'Mochima',
     place: 'Anzoátegui y Sucre',
-    pitch: 'Bahías tranquilas, islas y delfines a menos de una hora de Puerto La Cruz.',
+    pitch: 'Bahías tranquilas, islas y delfines cerca de Puerto La Cruz.',
     services: ['hoteleria', 'traslados'],
   }),
   fromPackage('margarita-desde-plc', {
