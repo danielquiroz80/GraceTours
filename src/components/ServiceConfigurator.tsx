@@ -611,21 +611,19 @@ export function ServiceConfigurator({
   return (
     <section
       id="planificador"
-      className="scroll-mt-20 md:scroll-mt-24 py-14 lg:py-20 bg-transparent border-b border-white/60"
+      data-section
+      className="scroll-mt-20 md:scroll-mt-24 py-14 lg:py-20"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <RevealOnScroll variant="blur-rise">
           {/* Centered Section Heading */}
           <div className="max-w-2xl mx-auto text-center mb-8 sm:mb-10">
-            <p className="text-sm font-semibold text-[#00695C] mb-2">
-              01. Planificador interactivo
-            </p>
-            <h2 className="font-display text-balance text-3xl sm:text-4xl font-semibold tracking-tight text-[#0D2625]">
-              Arma tu viaje antes de hablar con tu asesora
+            <h2 className="font-display text-balance text-4xl sm:text-5xl font-semibold tracking-tight text-white">
+              ¿Ya sabes lo que quieres? Detállalo
             </h2>
-            <p className="text-base text-[#486361] mt-3 leading-relaxed">
-              Busca cualquier ciudad, selecciona tus fechas con facilidad y agrega lo que necesitas a tu plan.
-              Grace recibe todo organizado para confirmarte tarifas reales y acompañarte en la compra.
+            <p className="text-base text-white/80 mt-3 leading-relaxed">
+              Elige un servicio y ajusta ruta, horarios, equipaje u hotel. Todo lo que agregues se suma al
+              resumen que recibe Grace.
             </p>
           </div>
         </RevealOnScroll>

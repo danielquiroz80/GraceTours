@@ -691,6 +691,7 @@ export function formatTripDossierText(
   items: TripPlanItem[],
   formData: AdvisoryFormData,
   referenceCode: string,
+  assistantLines: string[] = [],
 ): string {
   const channelLabel =
     formData.contactChannel === 'whatsapp'
@@ -726,6 +727,10 @@ export function formatTripDossierText(
 
   if (budgetOption && budgetOption.id !== 'abierto') {
     lines.push(`Enfoque de presupuesto: ${budgetOption.label}`);
+  }
+
+  if (assistantLines.length > 0) {
+    lines.push('', 'RESPUESTAS DEL ASISTENTE:', ...assistantLines);
   }
 
   lines.push('');

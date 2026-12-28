@@ -21,12 +21,12 @@ export const GRACE_BRAND = {
 };
 
 export const HERO_MEDIA = {
-  imageUrl: '/src/assets/images/hero_mochima_bay_1798316916286.jpg',
+  imageUrl: '/src/assets/images/hero_mochima_bay.webp',
   imageAlt: 'Vista costera de la bahía de Mochima y Puerto La Cruz al atardecer',
 };
 
 export const FERRY_MEDIA = {
-  imageUrl: '/src/assets/images/ferry_puerto_la_cruz_1798316918554.jpg',
+  imageUrl: '/src/assets/images/ferry_puerto_la_cruz.webp',
   imageAlt: 'Ferry moderno navegando desde Puerto La Cruz hacia la Isla de Margarita',
 };
 
@@ -788,7 +788,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     days: 4,
     nights: 3,
     departureHint: 'Salida en ferry desde Puerto La Cruz o vuelo desde BLA',
-    imageUrl: '/src/assets/images/pkg_margarita_beach_1798316918882.jpg',
+    imageUrl: '/src/assets/images/pkg_margarita_beach.webp',
     imageAlt: 'Terraza frente al mar y playa turquesa en la Isla de Margarita',
     summary:
       'La escapada clásica de Oriente sin estrés: coordinamos tu cruce en ferry desde Puerto La Cruz, traslado en la isla y estadía en hotel seleccionado.',
@@ -816,7 +816,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     days: 3,
     nights: 2,
     departureHint: 'Salida directa desde Puerto La Cruz / Lechería',
-    imageUrl: '/src/assets/images/hero_mochima_bay_1798316916286.jpg',
+    imageUrl: '/src/assets/images/hero_mochima_bay.webp',
     imageAlt: 'Bahía de aguas turquesa y montañas verdes del Parque Nacional Mochima',
     summary:
       'Desconexión cercana al mar: posada frente a la costa, traslado desde Puerto La Cruz y navegación a islas vírgenes con avistamiento de delfines.',
@@ -843,7 +843,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     days: 4,
     nights: 3,
     departureHint: 'Conexión aérea vía Maiquetía (CCS) con logística desde BLA',
-    imageUrl: '/src/assets/images/pkg_los_roques_1798316918447.jpg',
+    imageUrl: '/src/assets/images/pkg_los_roques.webp',
     imageAlt: 'Cayo de arena blanca y mar cristalino en el Archipiélago Los Roques',
     summary:
       'Coordinación integral de boletos aéreos, posada boutique con gastronomía caribeña y excursiones diarias a cayos cercanos y lejanos.',
@@ -871,7 +871,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     days: 4,
     nights: 3,
     departureHint: 'Vuelo vía Maiquetía o Puerto Ordaz con conexión desde Oriente',
-    imageUrl: '/src/assets/images/pkg_canaima_falls_1798316920829.jpg',
+    imageUrl: '/src/assets/images/pkg_canaima_falls.webp',
     imageAlt: 'Laguna de Canaima con saltos de agua y tepuyes al atardecer',
     summary:
       'Aventura organizada con campamento certificado, paseos en curiara por la Laguna de Canaima, Salto El Sapo y expedición al Salto Ángel.',
@@ -899,7 +899,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     days: 8,
     nights: 7,
     departureHint: 'Salida desde Maiquetía (CCS) con enlace terrestre/aéreo desde PLC',
-    imageUrl: '/src/assets/images/pkg_international_europe_1798316921433.jpg',
+    imageUrl: '/src/assets/images/pkg_international_europe.webp',
     imageAlt: 'Arquitectura histórica y terrazas soleadas en Madrid al atardecer',
     summary:
       'Acompañamiento completo de compra para tu viaje a Europa: boletería, hotel céntrico verificado, seguro Schengen obligatorio y trenes/traslados.',
@@ -927,7 +927,7 @@ export const TRAVEL_PACKAGES: TravelPackage[] = [
     days: 5,
     nights: 4,
     departureHint: 'Salida vía Caracas o Panamá con enlace desde Barcelona (BLA)',
-    imageUrl: '/src/assets/images/pkg_margarita_beach_1798316918882.jpg',
+    imageUrl: '/src/assets/images/pkg_margarita_beach.webp',
     imageAlt: 'Resort costero caribeño con palmeras y playa de arena blanca',
     summary:
       'Comparamos vuelos, resorts todo incluido y traslados seguros para que compres con transparencia y sin sorpresas en tasas o visas.',
@@ -1077,3 +1077,7 @@ export const REQUIREMENT_PROFILES: DestinationRequirementProfile[] = [
     ],
   },
 ];
+
+export function getPackageImage(packageId: string): string {
+  return TRAVEL_PACKAGES.find((pkg) => pkg.id === packageId)?.imageUrl ?? HERO_MEDIA.imageUrl;
+}

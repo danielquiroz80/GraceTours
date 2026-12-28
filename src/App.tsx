@@ -1,24 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
-import { AdvisorProcessSection } from './components/AdvisorProcessSection';
+import { ContactSection } from './components/ContactSection';
 import { FerrySpotlight } from './components/FerrySpotlight';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { PackagesShowcase } from './components/PackagesShowcase';
+import { ProcessSection } from './components/ProcessSection';
 import { RequirementsChecklist } from './components/RequirementsChecklist';
+import { SceneBackdrop, type Scene } from './components/SceneBackdrop';
 import { ServiceConfigurator } from './components/ServiceConfigurator';
+import { SummaryDock } from './components/SummaryDock';
+import { TripAssistant } from './components/TripAssistant';
 import { TripPlanDrawer } from './components/TripPlanDrawer';
+import { TRAVEL_PACKAGES } from './data/catalog';
+import {
+  FEATURED_DESTINATIONS,
+  FERRY_SCENE,
+  type FeaturedDestination,
+} from './data/destinations';
 import type {
   ServiceCategory,
   SubmittedDossier,
   TripPlanItem,
 } from './types/travel';
+import {
+  BRIEF_STEPS,
+  EMPTY_BRIEF,
+  getBriefDateLabel,
+  getBriefProgress,
+  getRequirementProfile,
+  getSuggestedServices,
+  type TripBrief,
+} from './utils/tripBrief';
 import { createTravelerGroup, type TravelerGroup } from './utils/travelerCount';
 
 const STORAGE_KEYS = {
   planItems: 'gracetours_plan_items_v1',
   checkedReqs: 'gracetours_checked_reqs_v1',
+  brief: 'gracetours_trip_brief_v1',
   dossiers: 'gracetours_submitted_dossiers_v1',
 };
 
@@ -41,6 +61,18 @@ export default function App() {
   );
   const [toastItem, setToastItem] = useState<{ id: number; title: string } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const [brief, setBrief] = useState<TripBrief>(() => ({
+    ...EMPTY_BRIEF,
+    ...readStorage<Partial<TripBrief>>(STORAGE_KEYS.brief, {}),
+  }));
+  const [assistantStep, setAssistantStep] = useState(0);
+  const [heroDestination, setHeroDestination] = useState<FeaturedDestination>(
+    FEATURED_DESTINATIONS[0],
+  );
+  const [heroOrigin, setHeroOrigin] = useState<Scene['origin']>();
+  const [packageImage, setPackageImage] = useState(TRAVEL_PACKAGES[0].imageUrl);
+  const [activeSection, setActiveSection] = useState('inicio');
 
   const [planItems, setPlanItems] = useState<TripPlanItem[]>(() =>
     readStorage<TripPlanItem[]>(STORAGE_KEYS.planItems, []),
@@ -129,65 +161,123 @@ export default function App() {
   }
 
   function handleSaveDossier(dossier: SubmittedDossier) {
-    setSubmittedDossiers((prev) => [dossier, ...prev.slice(0, 9)]);
+    setSubmittedDossiers((prev) => [
+      dossier,
+      ...prev.filter((d) => d.referenceCode !== dossier.referenceCode).slice(0, 9),
+    ]);
   }
 
-  const backdropRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.brief, JSON.stringify(brief));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [brief]);
 
-    let rafId = 0;
-    const updateParallax = () => {
-      rafId = 0;
-      if (backdropRef.current) {
-        backdropRef.current.style.setProperty('--scroll-y', `${window.scrollY}px`);
-      }
-    };
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateParallax);
-      }
-    };
-    updateParallax();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
+  // La sección que cruza el centro de la pantalla decide el fondo y el menú activo
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveSection(entry.target.id);
+        }
+      },
+      { rootMargin: '-50% 0px -50% 0px' },
+    );
+    document.querySelectorAll('[data-section]').forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
   }, []);
 
+  const handleBriefChange = useCallback((patch: Partial<TripBrief>) => {
+    setBrief((prev) => ({ ...prev, ...patch }));
+    if (patch.travelers) setSyncedTravelers(patch.travelers);
+  }, []);
+
+  const briefDateLabel = getBriefDateLabel(brief);
+  useEffect(() => {
+    if (briefDateLabel) setAutoEstimatedDate(briefDateLabel);
+  }, [briefDateLabel]);
+
+  const handleHeroSelect = useCallback(
+    (destination: FeaturedDestination, origin?: Scene['origin']) => {
+      setHeroOrigin(origin);
+      setHeroDestination(destination);
+    },
+    [],
+  );
+
+  function scrollToAssistant() {
+    document.getElementById('asistente')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function handleStartAssistant(cityId?: string) {
+    if (cityId) {
+      setBrief((prev) => ({
+        ...prev,
+        destination: cityId,
+        services: prev.servicesTouched ? prev.services : getSuggestedServices(cityId),
+      }));
+      setAssistantStep(1);
+    }
+    scrollToAssistant();
+  }
+
+  function handleContinueAssistant() {
+    setIsDrawerOpen(false);
+    if (getBriefProgress(brief) === 100) setAssistantStep(BRIEF_STEPS.length);
+    scrollToAssistant();
+  }
+
+  const scene = useMemo<Scene>(() => {
+    if (activeSection === 'inicio') return { image: heroDestination.imageUrl, origin: heroOrigin };
+    if (activeSection === 'paquetes') return { image: packageImage };
+    if (activeSection === 'ferris') return { image: FERRY_SCENE };
+    const chosen = FEATURED_DESTINATIONS.find((d) => d.cityId === brief.destination);
+    return { image: (chosen ?? heroDestination).imageUrl };
+  }, [activeSection, heroDestination, heroOrigin, packageImage, brief.destination]);
+
   return (
-    <div className="relative min-h-screen flex flex-col grace-ambient-canvas text-[#0D2625] overflow-x-clip">
-      {/* Living coastal teal & seafoam light caustics + floating Liquid Glass spheres with scroll parallax */}
-      <div
-        ref={backdropRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      >
-        <div className="scroll-parallax-slow absolute inset-0">
-          <div className="animate-orb-1 absolute -top-24 -left-20 w-[540px] h-[540px] rounded-full bg-[#00897B]/[0.26] blur-[90px]" />
-          <div className="animate-orb-2 absolute top-[20%] -right-24 w-[500px] h-[500px] rounded-full bg-[#00695C]/[0.22] blur-[95px]" />
-          <div className="animate-orb-3 absolute top-[56%] left-[10%] w-[460px] h-[460px] rounded-full bg-[#00897B]/[0.20] blur-[100px]" />
-          <div className="animate-orb-1 absolute -bottom-28 right-[16%] w-[560px] h-[440px] rounded-full bg-[#004D43]/[0.18] blur-[110px]" />
-          <div className="animate-orb-2 absolute top-[38%] left-[44%] w-[380px] h-[380px] rounded-full bg-white/75 blur-[80px]" />
-        </div>
+    <div className="relative min-h-screen flex flex-col text-[#0D2625] overflow-x-clip">
+      <SceneBackdrop scene={scene} dimmed={activeSection !== 'inicio'} />
 
-        {/* Floating Liquid Glass spheres moving in counter-parallax behind frosted cards */}
-        <div className="scroll-parallax-reverse absolute inset-0">
-          <div className="liquid-bubble animate-bubble-1 absolute top-[14%] left-[6%] w-16 h-16" />
-          <div className="liquid-bubble animate-bubble-2 absolute top-[28%] right-[8%] w-24 h-24" />
-          <div className="liquid-bubble animate-bubble-3 absolute top-[62%] left-[4%] w-20 h-20" />
-          <div className="liquid-bubble animate-bubble-1 absolute top-[76%] right-[12%] w-16 h-16" />
-          <div className="liquid-bubble animate-bubble-2 hidden md:block absolute top-[46%] left-[48%] w-14 h-14" />
-        </div>
-      </div>
-
-      <Header planCount={planItems.length} onOpenPlan={() => setIsDrawerOpen(true)} />
+      <Header
+        planCount={planItems.length}
+        activeSection={activeSection}
+        onOpenPlan={() => setIsDrawerOpen(true)}
+      />
 
       <main className="flex-1">
-        <HeroSection onSelectService={handleSelectService} />
+        <HeroSection
+          selected={heroDestination}
+          isActive={activeSection === 'inicio'}
+          onSelect={handleHeroSelect}
+          onStart={handleStartAssistant}
+        />
+
+        <TripAssistant
+          brief={brief}
+          step={assistantStep}
+          onStepChange={setAssistantStep}
+          onChange={handleBriefChange}
+          onReset={() => setBrief({ ...EMPTY_BRIEF, name: brief.name })}
+          items={planItems}
+          checkedReqs={checkedReqs}
+          onSaveDossier={handleSaveDossier}
+          onDetailService={handleSelectService}
+        />
+
+        <ProcessSection />
+
+        <PackagesShowcase
+          onAddItem={handleAddPlanItem}
+          onOpenPlan={() => setIsDrawerOpen(true)}
+          onTravelerGroupChange={setSyncedTravelers}
+          onSceneChange={setPackageImage}
+          onStart={handleStartAssistant}
+        />
+
+        <FerrySpotlight onConfigureFerry={() => handleSelectService('ferry')} />
 
         <ServiceConfigurator
           activeTab={activeTab}
@@ -199,28 +289,22 @@ export default function App() {
           onTravelerGroupChange={setSyncedTravelers}
         />
 
-        <FerrySpotlight onConfigureFerry={() => handleSelectService('ferry')} />
-
-        <PackagesShowcase
-          onAddItem={handleAddPlanItem}
-          onOpenPlan={() => setIsDrawerOpen(true)}
-          onTravelerGroupChange={setSyncedTravelers}
-        />
-
         <RequirementsChecklist
           checkedIds={checkedReqs}
           onToggleItem={handleToggleRequirement}
           onResetProfile={handleResetRequirementProfile}
           onSelectService={handleSelectService}
+          suggestedProfileId={getRequirementProfile(brief.destination)?.id}
         />
 
-        <AdvisorProcessSection
-          planCount={planItems.length}
-          onOpenPlan={() => setIsDrawerOpen(true)}
-        />
+        <ContactSection progress={getBriefProgress(brief)} onStart={handleContinueAssistant} />
       </main>
 
       <Footer onSelectService={handleSelectService} />
+
+      {!isDrawerOpen && !toastItem && !['inicio', 'asistente', 'contacto'].includes(activeSection) && (
+        <SummaryDock brief={brief} onContinue={handleContinueAssistant} />
+      )}
 
       <TripPlanDrawer
         isOpen={isDrawerOpen}
@@ -232,6 +316,9 @@ export default function App() {
         onSaveDossier={handleSaveDossier}
         autoEstimatedDate={autoEstimatedDate}
         syncedTravelers={syncedTravelers}
+        brief={brief}
+        checkedReqs={checkedReqs}
+        onOpenAssistant={handleContinueAssistant}
       />
 
       {/* Floating Liquid Glass confirmation toast */}

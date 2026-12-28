@@ -1,154 +1,133 @@
 import { useEffect, useRef, useState } from 'react';
 import { Briefcase, Menu, X } from 'lucide-react';
 import { GRACE_BRAND } from '../data/catalog';
+import { LiquidGlass } from './LiquidGlass';
 
 interface HeaderProps {
   planCount: number;
+  activeSection: string;
   onOpenPlan: () => void;
 }
 
 const NAV_LINKS = [
-  { href: '#planificador', label: 'Planificador' },
-  { href: '#ferris', label: 'Ferris PLC' },
+  { href: '#asistente', label: 'Arma tu viaje' },
+  { href: '#proceso', label: 'Cómo trabaja Grace' },
   { href: '#paquetes', label: 'Paquetes' },
-  { href: '#requisitos', label: 'Requisitos' },
-  { href: '#asesoria', label: 'Asesoría' },
+  { href: '#ferris', label: 'Ferris' },
+  { href: '#planificador', label: 'Servicios' },
+  { href: '#requisitos', label: 'Documentos' },
 ];
 
-export function Header({ planCount, onOpenPlan }: HeaderProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [pulseBadge, setPulseBadge] = useState(false);
-  const progressBarRef = useRef<HTMLDivElement>(null);
-  const prevCountRef = useRef(planCount);
+export function Header({ planCount, activeSection, onOpenPlan }: HeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pulse, setPulse] = useState(false);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const prevCount = useRef(planCount);
 
   useEffect(() => {
-    const updateScroll = () => {
-      const scrollTop = window.scrollY || document.documentElement.scrollTop;
-      setIsScrolled(scrollTop > 16);
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight,
-      );
-      const ratio = Math.min(1, Math.max(0, scrollTop / maxScroll));
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${ratio})`;
-      }
+    const update = () => {
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const ratio = Math.min(1, Math.max(0, window.scrollY / max));
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${ratio})`;
     };
-
-    updateScroll();
-    window.addEventListener('scroll', updateScroll, { passive: true });
-    window.addEventListener('resize', updateScroll, { passive: true });
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
     return () => {
-      window.removeEventListener('scroll', updateScroll);
-      window.removeEventListener('resize', updateScroll);
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
     };
   }, []);
 
   useEffect(() => {
-    if (planCount > prevCountRef.current) {
-      setPulseBadge(true);
-      const timer = window.setTimeout(() => setPulseBadge(false), 450);
-      prevCountRef.current = planCount;
-      return () => window.clearTimeout(timer);
-    }
-    prevCountRef.current = planCount;
+    const grew = planCount > prevCount.current;
+    prevCount.current = planCount;
+    if (!grew) return;
+    setPulse(true);
+    const timer = window.setTimeout(() => setPulse(false), 450);
+    return () => window.clearTimeout(timer);
   }, [planCount]);
 
   return (
-    <header
-      data-scrolled={isScrolled ? 'true' : 'false'}
-      className="sticky top-0 z-40 liquid-glass-nav"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-8">
-        {/* Zone 1: Single clean Brand mark (attached Grace Tour logo) */}
-        <a
-          href="#inicio"
-          aria-label="Grace Tours — Inicio"
-          className="flex items-center shrink-0 whitespace-nowrap transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00695C] rounded"
-        >
-          <span className="w-24 sm:w-28 h-12 sm:h-14 overflow-hidden flex items-center">
+    <div className="on-photo fixed inset-x-0 top-3 z-40 px-3 sm:px-6">
+      <LiquidGlass
+        as="header"
+        tone="deep"
+        bezel={18}
+        strength={46}
+        className="max-w-6xl mx-auto rounded-full h-16 pl-5 pr-2 flex items-center justify-between gap-4"
+      >
+        <a href="#inicio" aria-label="Grace Tours, inicio" className="shrink-0 rounded-lg">
+          <span className="w-[88px] h-12 overflow-hidden flex items-center">
             <img
               src={GRACE_BRAND.logoSrc}
               alt="Grace Tours"
-              referrerPolicy="no-referrer"
-              className="w-full h-auto object-contain"
+              className="w-full h-auto brightness-0 invert"
             />
           </span>
         </a>
 
-        {/* Zone 2: 5 concise single-line navigation links */}
-        <nav
-          aria-label="Navegación principal"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#0D2625]/80"
-        >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="nav-link-liquid whitespace-nowrap shrink-0 py-1 hover:text-[#00695C] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00695C]"
-            >
-              {link.label}
-            </a>
-          ))}
+        <nav aria-label="Navegación principal" className="hidden lg:flex items-center gap-1 text-sm">
+          {NAV_LINKS.map((link) => {
+            const active = `#${activeSection}` === link.href;
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'true' : undefined}
+                className={`px-3.5 py-2 rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ${
+                  active ? 'bg-white/22 text-white' : 'text-white/85 hover:text-white hover:bg-white/12'
+                }`}
+              >
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
 
-        {/* Zone 3: Single primary action (+ mobile menu trigger on narrow viewports) */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenPlan}
             aria-label={`Abrir Mi Plan de Viaje (${planCount} servicios)`}
-            className={`liquid-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white rounded-xl whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00695C] ${
-              pulseBadge ? 'animate-badge-pop' : ''
-            }`}
+            className={`btn-clear text-sm whitespace-nowrap ${pulse ? 'animate-badge-pop' : ''}`}
           >
             <Briefcase className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="tabular-nums">
-              Mi Plan{planCount > 0 ? ` (${planCount})` : ''}
-            </span>
+            <span className="tabular-nums">Mi plan{planCount > 0 ? ` (${planCount})` : ''}</span>
           </button>
-
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label={mobileMenuOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
-            aria-expanded={mobileMenuOpen}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl text-[#0D2625] liquid-btn-glass cursor-pointer"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={menuOpen}
+            className="lg:hidden w-12 h-12 grid place-items-center rounded-full text-white hover:bg-white/15 cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
+            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
-      </div>
 
-      {/* Compositor-only teal liquid scroll-progress bar along bottom edge */}
-      <div aria-hidden="true" className="h-[2.5px] w-full bg-[#00695C]/8 overflow-hidden">
-        <div
-          ref={progressBarRef}
-          className="h-full w-full origin-left bg-gradient-to-r from-[#00695C] via-[#00897B] to-[#004D43] transition-transform duration-75 ease-out"
-          style={{ transform: 'scaleX(0)' }}
-        />
-      </div>
+        <div aria-hidden="true" className="absolute inset-x-8 bottom-0 h-[2px] overflow-hidden rounded-full">
+          <div ref={progressRef} className="h-full origin-left bg-[#FFC27D]" style={{ transform: 'scaleX(0)' }} />
+        </div>
+      </LiquidGlass>
 
-      {mobileMenuOpen && (
+      {menuOpen && (
         <nav
           aria-label="Navegación móvil"
-          className="md:hidden border-t border-white/75 liquid-glass-popover animate-popover-in px-4 py-3"
+          className="lg:hidden mt-2 max-w-6xl mx-auto rounded-3xl liquid-glass-popover animate-popover-in p-3"
         >
-          <div className="flex flex-col divide-y divide-[#0D2625]/8">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-3 text-base font-medium text-[#0D2625] hover:text-[#00695C] transition-colors"
-              >
-                {link.label}
-              </a>
-            ))}
-          </div>
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={() => setMenuOpen(false)}
+              className="block px-4 py-3 rounded-2xl text-base font-semibold text-[#0D2625] hover:bg-[#DDF3EE]"
+            >
+              {link.label}
+            </a>
+          ))}
         </nav>
       )}
-    </header>
+    </div>
   );
 }

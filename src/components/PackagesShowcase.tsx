@@ -1,19 +1,15 @@
-import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Check, Plus } from 'lucide-react';
 import { SERVICE_CATEGORY_META, TRAVEL_PACKAGES } from '../data/catalog';
+import { PACKAGE_DESTINATION, PACKAGE_THUMBS } from '../data/destinations';
 import type { TravelPackage, TripPlanItem } from '../types/travel';
 import {
   createTravelerGroup,
-  formatTravelerGroupShort,
   formatTravelerGroupSummary,
   type TravelerGroup,
 } from '../utils/travelerCount';
-import {
-  handleLiquidPointerLeave,
-  handleLiquidPointerMove,
-} from '../utils/liquidSpotlight';
 import { ImageWithFallback } from './ImageWithFallback';
-import { LiquidSelect } from './LiquidSelect';
+import { LiquidGlass } from './LiquidGlass';
 import { RevealOnScroll } from './RevealOnScroll';
 import { TravelerCountSelector } from './TravelerCountSelector';
 
@@ -21,50 +17,57 @@ interface PackagesShowcaseProps {
   onAddItem: (item: Omit<TripPlanItem, 'id' | 'createdAt'>) => void;
   onOpenPlan: () => void;
   onTravelerGroupChange?: (group: TravelerGroup) => void;
+  onSceneChange: (image: string) => void;
+  onStart: (cityId?: string) => void;
 }
 
-type ScopeFilter = 'todos' | 'nacional' | 'internacional';
-type StyleFilter = 'todos' | 'playa' | 'aventura' | 'ciudad' | 'relax';
+type Filter = 'todos' | 'nacional' | 'internacional' | TravelPackage['style'];
 
-const SCOPE_OPTIONS: { id: ScopeFilter; label: string }[] = [
+const FILTERS: { id: Filter; label: string }[] = [
   { id: 'todos', label: 'Todos' },
-  { id: 'nacional', label: 'Nacionales' },
-  { id: 'internacional', label: 'Internacionales' },
-];
-
-const STYLE_OPTIONS: { id: StyleFilter; label: string }[] = [
-  { id: 'todos', label: 'Cualquier estilo' },
+  { id: 'nacional', label: 'Venezuela' },
+  { id: 'internacional', label: 'Internacional' },
   { id: 'playa', label: 'Playa' },
   { id: 'relax', label: 'Relax' },
   { id: 'aventura', label: 'Aventura' },
   { id: 'ciudad', label: 'Ciudad' },
 ];
 
+const matches = (pkg: TravelPackage, filter: Filter) =>
+  filter === 'todos' || pkg.scope === filter || pkg.style === filter;
+
 export function PackagesShowcase({
   onAddItem,
   onOpenPlan,
   onTravelerGroupChange,
+  onSceneChange,
+  onStart,
 }: PackagesShowcaseProps) {
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('todos');
-  const [styleFilter, setStyleFilter] = useState<StyleFilter>('todos');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [travelersByPkg, setTravelersByPkg] = useState<Record<string, TravelerGroup>>({});
-  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('todos');
+  const [selectedId, setSelectedId] = useState(TRAVEL_PACKAGES[0].id);
+  const [day, setDay] = useState(0);
+  const [group, setGroup] = useState<TravelerGroup>(() => createTravelerGroup(2, 0, 0));
+  const [addedId, setAddedId] = useState<string | null>(null);
 
-  const visiblePackages = useMemo(() => {
-    return TRAVEL_PACKAGES.filter((pkg) => {
-      if (scopeFilter !== 'todos' && pkg.scope !== scopeFilter) return false;
-      if (styleFilter !== 'todos' && pkg.style !== styleFilter) return false;
-      return true;
-    });
-  }, [scopeFilter, styleFilter]);
+  const visible = TRAVEL_PACKAGES.filter((pkg) => matches(pkg, filter));
+  const pkg = TRAVEL_PACKAGES.find((p) => p.id === selectedId) ?? TRAVEL_PACKAGES[0];
+  const stop = pkg.itinerary[Math.min(day, pkg.itinerary.length - 1)];
 
-  function getTravelers(pkgId: string): TravelerGroup {
-    return travelersByPkg[pkgId] ?? createTravelerGroup(2, 0, 0);
+  function select(next: TravelPackage) {
+    setSelectedId(next.id);
+    setDay(0);
+    onSceneChange(next.imageUrl);
   }
 
-  function handleAddPackage(pkg: TravelPackage) {
-    const group = getTravelers(pkg.id);
+  function applyFilter(next: Filter) {
+    setFilter(next);
+    if (!matches(pkg, next)) {
+      const first = TRAVEL_PACKAGES.find((p) => matches(p, next));
+      if (first) select(first);
+    }
+  }
+
+  function handleAdd() {
     onAddItem({
       category: 'paquetes',
       categoryLabel: SERVICE_CATEGORY_META.paquetes.label,
@@ -76,244 +79,133 @@ export function PackagesShowcase({
       ],
     });
     onTravelerGroupChange?.(group);
-    setRecentlyAddedId(pkg.id);
+    setAddedId(pkg.id);
   }
 
   return (
-    <section
-      id="paquetes"
-      className="scroll-mt-20 md:scroll-mt-24 py-14 lg:py-20 bg-transparent border-b border-white/60"
-    >
+    <section id="paquetes" data-section className="py-24 lg:py-28">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <RevealOnScroll variant="blur-rise">
-          {/* Centered Header + Filter Bar */}
-          <div className="mb-10 text-center">
-            <div className="max-w-2xl mx-auto">
-              <p className="text-sm font-semibold text-[#00695C] mb-2">
-                03. Paquetes turísticos y asesoría integral
-              </p>
-              <h2 className="font-display text-balance text-3xl sm:text-4xl font-semibold tracking-tight text-[#0D2625]">
-                Escapadas listas para personalizar a tu medida
-              </h2>
-              <p className="text-base text-[#486361] mt-3 leading-relaxed">
-                Explora el itinerario día a día, ajusta la cantidad de viajeros y súmalo a tu plan
-                para recibir fechas disponibles y opciones de alojamiento.
+          <div className="on-photo text-white">
+            <h2 className="max-w-2xl font-display font-bold text-balance text-4xl sm:text-5xl leading-[1.05] tracking-tight">
+              Recorre cada paquete día por día
+            </h2>
+            <div role="group" aria-label="Filtrar paquetes" className="mt-6 flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+              {FILTERS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={filter === option.id}
+                  onClick={() => applyFilter(option.id)}
+                  className={`shrink-0 min-h-11 px-4 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-200 ${
+                    filter === option.id ? 'bg-white text-[#06302D]' : 'bg-white/14 hover:bg-white/25'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-1 py-2 snap-x scroll-px-4">
+              {visible.map((item) => {
+                const active = item.id === pkg.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => select(item)}
+                    className={`animate-card-enter group relative snap-start shrink-0 w-52 lg:w-auto lg:flex-1 h-28 rounded-2xl overflow-hidden text-left cursor-pointer transition-shadow duration-300 ${
+                      active ? 'shadow-[0_0_0_3px_#FFC27D]' : 'shadow-[0_0_0_1px_rgba(255,255,255,0.35)]'
+                    }`}
+                  >
+                    <img src={PACKAGE_THUMBS[item.id]} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-[#03201E]/95 via-[#03201E]/45 to-transparent" />
+                    <span className="absolute inset-x-3 bottom-2.5">
+                      <span className="block font-bold text-[15px] leading-tight">{item.title.replace(/ \(.*\)/, '')}</span>
+                      <span className="block text-[13px] text-white/85">{item.durationLabel}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </RevealOnScroll>
+
+        <LiquidGlass tone="pearl" className="mt-4 rounded-[28px] p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div key={pkg.id} className="step-next relative min-h-[440px] lg:min-h-[640px] rounded-[20px] overflow-hidden text-white flex flex-col justify-end">
+            <ImageWithFallback src={pkg.imageUrl} alt={pkg.imageAlt} fallbackTitle={pkg.title} className="absolute inset-0 w-full h-full object-cover" />
+            <div className="on-photo relative p-3 sm:p-4">
+              <LiquidGlass tone="deep" bezel={20} className="rounded-[20px] p-5">
+                <div role="group" aria-label="Días del itinerario" className="flex flex-wrap gap-2 mb-4">
+                  {pkg.itinerary.map((entry, index) => (
+                    <button
+                      key={entry.day}
+                      type="button"
+                      aria-pressed={index === day}
+                      onClick={() => setDay(index)}
+                      className={`min-h-11 px-3.5 rounded-full text-sm font-semibold cursor-pointer transition-colors duration-200 ${
+                        index === day ? 'bg-[#FFC27D] text-[#06302D]' : 'bg-white/15 hover:bg-white/28'
+                      }`}
+                    >
+                      {entry.day}
+                    </button>
+                  ))}
+                </div>
+                <div key={stop.day} className="step-next min-h-[104px]" aria-live="polite">
+                  <p className="font-display font-bold text-xl leading-tight">{stop.title}</p>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-white/90">{stop.detail}</p>
+                </div>
+              </LiquidGlass>
+            </div>
+          </div>
+
+          <div className="p-3 sm:p-6 flex flex-col text-[#0D2625]">
+            <div key={pkg.id} className="animate-glass-panel">
+              <h3 className="font-display font-bold text-2xl sm:text-3xl leading-tight">{pkg.title}</h3>
+              <p className="mt-1.5 text-[15px] font-medium text-[#00695C]">{pkg.destination} · {pkg.durationLabel}</p>
+              <p className="mt-3 leading-relaxed text-[#3A5553]">{pkg.summary}</p>
+              <ul className="mt-4 space-y-2 text-[15px]">
+                {pkg.includes.map((include) => (
+                  <li key={include} className="flex gap-2.5">
+                    <Check className="w-5 h-5 shrink-0 text-[#00796B]" aria-hidden="true" />
+                    {include}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 p-4 rounded-2xl bg-[#DDF3EE] text-[15px] leading-relaxed">
+                <strong>Consejo de Grace:</strong> {pkg.advisorTip}
               </p>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <div
-                role="group"
-                aria-label="Filtrar paquetes por alcance"
-                className="liquid-glass-rail flex items-center gap-1 p-1 rounded-xl"
-              >
-                {SCOPE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setScopeFilter(opt.id)}
-                    aria-pressed={scopeFilter === opt.id}
-                    className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 whitespace-nowrap cursor-pointer ${
-                      scopeFilter === opt.id
-                        ? 'liquid-glass-lens text-[#00695C]'
-                        : 'text-[#486361] hover:text-[#0D2625] hover:bg-white/45'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-            <LiquidSelect<StyleFilter>
-              id="pkg-style-filter"
-              ariaLabel="Filtrar por estilo de viaje"
-              value={styleFilter}
-              onChange={(val) => setStyleFilter(val)}
-              className="w-48"
-              align="right"
-              options={STYLE_OPTIONS.map((opt) => ({
-                value: opt.id,
-                label: opt.label,
-              }))}
-            />
-          </div>
-        </div>
-        </RevealOnScroll>
-
-        {/* Empty filter state */}
-        {visiblePackages.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-[#0D2625]/10 p-10 text-center">
-            <p className="text-base font-semibold text-[#0D2625]">
-              No hay paquetes con esa combinación de filtros.
-            </p>
-            <p className="text-sm text-[#486361] mt-1">
-              Puedes restablecer los filtros o armar una combinación personalizada en el planificador superior.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setScopeFilter('todos');
-                setStyleFilter('todos');
-              }}
-              className="mt-4 px-4 py-2 text-sm font-semibold text-[#00695C] border border-[#00695C]/30 hover:bg-[#EBF5F3] rounded-lg transition-colors cursor-pointer"
-            >
-              Mostrar todos los paquetes
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visiblePackages.map((pkg, idx) => {
-              const group = getTravelers(pkg.id);
-              const isExpanded = expandedId === pkg.id;
-              const isAdded = recentlyAddedId === pkg.id;
-
-              return (
-                <RevealOnScroll
-                  key={`${scopeFilter}-${styleFilter}-${pkg.id}`}
-                  variant="zoom"
-                  delayMs={(idx % 3) * 100}
-                  className="flex"
+            <div className="mt-5 pt-5 border-t border-[#0D2625]/12 space-y-4">
+              <TravelerCountSelector
+                idPrefix="pkg"
+                value={group}
+                maxTotalPeople={12}
+                compact
+                onChange={(next) => {
+                  setGroup(next);
+                  onTravelerGroupChange?.(next);
+                }}
+              />
+              <div className="flex flex-wrap gap-2.5">
+                <button type="button" onClick={() => onStart(PACKAGE_DESTINATION[pkg.id])} className="btn-sun flex-1 whitespace-nowrap">
+                  Personalizar este viaje
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={addedId === pkg.id ? onOpenPlan : handleAdd}
+                  className="choice !rounded-full px-5 inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap flex-1"
                 >
-                  <article
-                    onMouseMove={handleLiquidPointerMove}
-                    onMouseLeave={handleLiquidPointerLeave}
-                    className="w-full group liquid-glass-surface liquid-spotlight liquid-card-interactive liquid-tilt-card rounded-3xl overflow-hidden flex flex-col"
-                  >
-                  <div className="relative aspect-[4/3] bg-[#EFF4F4] overflow-hidden">
-                    <ImageWithFallback
-                      src={pkg.imageUrl}
-                      alt={pkg.imageAlt}
-                      fallbackTitle={pkg.title}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D2625]/25 via-transparent to-white/15"
-                    />
-                  </div>
-
-                  <div className="p-6 flex-1 flex flex-col justify-between">
-                    <div>
-                      {/* Clean unboxed metadata (zero pills) */}
-                      <p className="text-xs font-medium text-[#00695C]">
-                        {pkg.scope === 'nacional' ? 'Nacional' : 'Internacional'}
-                        <span aria-hidden="true"> · </span>
-                        {pkg.durationLabel}
-                        <span aria-hidden="true"> · </span>
-                        {pkg.destination}
-                      </p>
-
-                      <h3 className="font-display text-xl font-semibold text-[#0D2625] mt-2 leading-snug">
-                        {pkg.title}
-                      </h3>
-
-                      <p className="text-sm text-[#486361] mt-2.5 leading-relaxed">
-                        {pkg.summary}
-                      </p>
-
-                      <ul className="mt-4 space-y-1.5 text-xs sm:text-sm text-[#486361]">
-                        {pkg.includes.map((inc, i) => (
-                          <li key={i} className="flex items-start gap-2">
-                            <Check className="w-4 h-4 shrink-0 mt-0.5 text-[#00695C]" aria-hidden="true" />
-                            <span>{inc}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      {/* Expandable day-by-day itinerary */}
-                      <div className="mt-4 pt-3 border-t border-[#0D2625]/8">
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-controls={`itinerary-${pkg.id}`}
-                          onClick={() => setExpandedId(isExpanded ? null : pkg.id)}
-                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#00695C] hover:text-[#004D43] cursor-pointer"
-                        >
-                          <span>{isExpanded ? 'Ocultar itinerario' : 'Ver itinerario día a día'}</span>
-                          <ChevronDown
-                            className={`w-4 h-4 transition-transform duration-300 ${
-                              isExpanded ? 'rotate-180' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
-
-                        {isExpanded && (
-                          <div id={`itinerary-${pkg.id}`} className="mt-3 space-y-3 text-xs sm:text-sm animate-glass-panel">
-                            {pkg.itinerary.map((step, stepIdx) => (
-                              <div
-                                key={step.day}
-                                style={{ animationDelay: `${stepIdx * 65}ms` }}
-                                className="animate-card-enter pb-2.5 border-b border-[#0D2625]/8 last:border-b-0 last:pb-0"
-                              >
-                                <p className="font-semibold text-[#0D2625]">
-                                  {step.day} — {step.title}
-                                </p>
-                                <p className="text-[#486361] mt-0.5 leading-relaxed">{step.detail}</p>
-                              </div>
-                            ))}
-                            <p className="text-xs text-[#004D43] liquid-glass-tint p-3 rounded-xl">
-                              <strong>Consejo de Grace:</strong> {pkg.advisorTip}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Interactive traveler, children & babies selector + Add to Plan */}
-                    <div className="mt-6 pt-4 border-t border-[#0D2625]/10 space-y-3">
-                      <TravelerCountSelector
-                        idPrefix={`pkg-${pkg.id}`}
-                        value={group}
-                        maxTotalPeople={12}
-                        compact
-                        onChange={(next) => {
-                          setTravelersByPkg((prev) => ({
-                            ...prev,
-                            [pkg.id]: next,
-                          }));
-                          onTravelerGroupChange?.(next);
-                        }}
-                      />
-
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-xs font-medium text-[#00695C]">
-                          Cotización a medida · {formatTravelerGroupShort(group)}
-                        </p>
-                        <p className="text-xs text-[#486361] whitespace-nowrap">
-                          {pkg.durationLabel}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAddPackage(pkg)}
-                          aria-label={`Agregar paquete ${pkg.title} a mi plan`}
-                          className="liquid-btn-primary flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white rounded-xl whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00695C]"
-                        >
-                          <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>Agregar para cotizar</span>
-                        </button>
-
-                        {isAdded && (
-                          <button
-                            type="button"
-                            onClick={onOpenPlan}
-                            className="animate-glass-panel px-3 py-2.5 text-xs font-semibold text-[#00695C] bg-[#EBF5F3]/90 hover:bg-[#DCEEEB] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            Ver plan
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  </article>
-                </RevealOnScroll>
-              );
-            })}
+                  {addedId === pkg.id ? <Check className="w-4 h-4" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
+                  {addedId === pkg.id ? 'Agregado, ver mi plan' : 'Agregar a mi plan'}
+                </button>
+              </div>
+            </div>
           </div>
-        )}
+        </LiquidGlass>
       </div>
     </section>
   );

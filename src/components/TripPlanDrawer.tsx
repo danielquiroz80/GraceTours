@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Check,
   Copy,
   ExternalLink,
@@ -25,6 +26,7 @@ import { LiquidSelect } from './LiquidSelect';
 import { PhoneCountryInput } from './PhoneCountryInput';
 import { TravelerCountSelector } from './TravelerCountSelector';
 import type { TravelerGroup } from '../utils/travelerCount';
+import { getBriefLines, getBriefProgress, type TripBrief } from '../utils/tripBrief';
 
 interface TripPlanDrawerProps {
   isOpen: boolean;
@@ -36,6 +38,10 @@ interface TripPlanDrawerProps {
   onSaveDossier: (dossier: SubmittedDossier) => void;
   autoEstimatedDate?: string;
   syncedTravelers?: TravelerGroup;
+  /** Respuestas del asistente, para no pedirlas dos veces */
+  brief: TripBrief;
+  checkedReqs: string[];
+  onOpenAssistant: () => void;
 }
 
 const INITIAL_FORM: AdvisoryFormData = {
@@ -63,6 +69,9 @@ export function TripPlanDrawer({
   onSaveDossier,
   autoEstimatedDate = '',
   syncedTravelers,
+  brief,
+  checkedReqs,
+  onOpenAssistant,
 }: TripPlanDrawerProps) {
   const [formData, setFormData] = useState<AdvisoryFormData>(INITIAL_FORM);
   const [phoneCountryIso, setPhoneCountryIso] = useState('VE');
@@ -99,6 +108,16 @@ export function TripPlanDrawer({
     }));
   }, [syncedTravelers, hasManualTravelerEdit]);
 
+  // El nombre y el presupuesto dados en el asistente llegan ya escritos al formulario
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || brief.name,
+      budgetPreference:
+        brief.budget && prev.budgetPreference === 'abierto' ? brief.budget : prev.budgetPreference,
+    }));
+  }, [isOpen]);
+
   useEffect(() => {
     if (activeConfirmation && scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' });
@@ -129,7 +148,12 @@ export function TripPlanDrawer({
     if (Object.keys(validationErrors).length > 0) return;
 
     const refCode = generateReferenceCode();
-    const formattedSummary = formatTripDossierText(items, formData, refCode);
+    const formattedSummary = formatTripDossierText(
+      items,
+      formData,
+      refCode,
+      getBriefLines({ ...brief, travelersConfirmed: false, dateMode: '', budget: '' }, checkedReqs),
+    );
     const dossier: SubmittedDossier = {
       referenceCode: refCode,
       submittedAt: new Date().toISOString(),
@@ -274,6 +298,25 @@ export function TripPlanDrawer({
             </div>
           ) : (
             <>
+              {/* Resumen del asistente */}
+              <button
+                type="button"
+                onClick={onOpenAssistant}
+                className="choice w-full p-4 flex items-center justify-between gap-4"
+              >
+                <span>
+                  <span className="block font-semibold text-[#0D2625]">
+                    {getBriefProgress(brief) > 0 ? 'Continuar con el asistente' : 'Prefiero que me guíen'}
+                  </span>
+                  <span className="block text-sm text-[#486361]">
+                    {getBriefProgress(brief) > 0
+                      ? `Tu resumen va al ${getBriefProgress(brief)}% e incluye los servicios de este plan.`
+                      : 'Seis preguntas y tu resumen sale listo para WhatsApp.'}
+                  </span>
+                </span>
+                <ArrowRight className="w-5 h-5 shrink-0 text-[#00695C]" aria-hidden="true" />
+              </button>
+
               {/* Section 1: Added Services */}
               <div>
                 <div className="flex items-center justify-between gap-4 mb-3">
