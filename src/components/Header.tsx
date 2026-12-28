@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Briefcase, Menu, X } from 'lucide-react';
 import { GRACE_BRAND } from '../data/catalog';
+import { useBackToClose } from '../utils/backStack';
 import { InstagramIcon } from './BrandIcons';
 import { LiquidGlass } from './LiquidGlass';
 
@@ -21,6 +22,7 @@ const NAV_LINKS = [
 
 export function Header({ planCount, activeSection, onOpenPlan }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  useBackToClose(menuOpen, () => setMenuOpen(false));
   const [pulse, setPulse] = useState(false);
   const progressRef = useRef<HTMLDivElement>(null);
   const prevCount = useRef(planCount);
@@ -50,7 +52,7 @@ export function Header({ planCount, activeSection, onOpenPlan }: HeaderProps) {
   }, [planCount]);
 
   return (
-    <div className="on-photo fixed inset-x-0 top-3 z-40 px-3 sm:px-6">
+    <div className="on-photo fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 px-3 sm:px-6">
       <LiquidGlass
         as="header"
         tone="deep"
@@ -122,6 +124,15 @@ export function Header({ planCount, activeSection, onOpenPlan }: HeaderProps) {
       </LiquidGlass>
 
       {menuOpen && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Cerrar menú"
+          onClick={() => setMenuOpen(false)}
+          className="lg:hidden fixed inset-0 -z-10 bg-[#03201E]/60 animate-backdrop-in"
+        />
+      )}
+      {menuOpen && (
         <nav
           aria-label="Navegación móvil"
           className="lg:hidden mt-2 max-w-6xl mx-auto rounded-3xl liquid-glass-popover animate-popover-in p-3"
@@ -130,8 +141,13 @@ export function Header({ planCount, activeSection, onOpenPlan }: HeaderProps) {
             <a
               key={link.href}
               href={link.href}
-              onClick={() => setMenuOpen(false)}
-              className="block px-4 py-3 rounded-2xl text-base font-semibold text-[#0D2625] hover:bg-[#DDF3EE]"
+              onClick={(event) => {
+                // Sin tocar el historial, para que "atrás" siga funcionando igual
+                event.preventDefault();
+                setMenuOpen(false);
+                document.querySelector(link.href)?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="block px-4 py-3.5 rounded-2xl text-lg font-semibold text-[#0D2625] hover:bg-[#DDF3EE]"
             >
               {link.label}
             </a>

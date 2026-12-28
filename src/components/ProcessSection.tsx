@@ -44,7 +44,7 @@ export function ProcessSection() {
   const [step, setStep] = useState(0);
 
   return (
-    <section id="proceso" data-section className="on-photo py-24 lg:py-28 text-white">
+    <section id="proceso" data-section className="on-photo py-14 sm:py-24 lg:py-28 text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid gap-10 lg:gap-16 lg:grid-cols-[minmax(0,1fr)_400px] items-center">
         <div>
           <RevealOnScroll variant="blur-rise">
@@ -88,7 +88,7 @@ export function ProcessSection() {
         </div>
 
         <LiquidGlass className="w-full max-w-[400px] mx-auto rounded-[44px] p-3">
-          <div className="rounded-[34px] overflow-hidden bg-[#EFE8DD] text-[#0D2625] h-[520px] flex flex-col">
+          <div className="rounded-[34px] overflow-hidden bg-[#EFE8DD] text-[#0D2625] h-[420px] sm:h-[520px] flex flex-col">
             <div className="flex items-center gap-3 px-5 py-4 bg-[#00695C] text-white">
               <span className="w-10 h-10 grid place-items-center rounded-full bg-white/20 font-display font-bold text-lg">G</span>
               <span>

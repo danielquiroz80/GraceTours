@@ -26,6 +26,8 @@ interface LiquidGlassProps extends HTMLAttributes<HTMLElement> {
 const CAN_REFRACT =
   typeof window !== 'undefined' &&
   'chrome' in window &&
+  // En teléfonos la refracción cuesta fluidez; queda el vidrio esmerilado
+  !window.matchMedia('(max-width: 639px)').matches &&
   !/firefox|fxios|crios|edgios/i.test(navigator.userAgent);
 
 /** Mapa de desplazamiento de un rectángulo redondeado: neutro al centro, lente en el borde. */

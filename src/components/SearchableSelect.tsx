@@ -1,6 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { FREE_CITY_PREFIX } from '../data/worldCities';
+import { useIsMobile } from '../utils/useIsMobile';
+import { MobileSheet } from './MobileSheet';
 import {
   filterSearchableOptions,
   normalizeSearchText,
@@ -30,6 +33,8 @@ export function SearchableSelect({
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const sheetInputRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
 
   const selectedOption = useMemo(
     () =>
@@ -73,6 +78,17 @@ export function SearchableSelect({
     setQuery('');
   }
 
+  function cancel() {
+    setIsOpen(false);
+    setQuery('');
+  }
+
+  /** El foco debe ir en el mismo toque para que el teléfono abra el teclado. */
+  function openSheet() {
+    flushSync(() => setIsOpen(true));
+    sheetInputRef.current?.focus();
+  }
+
   // Group filtered options while preserving display order
   const groupedOptions = useMemo(() => {
     const groups: { name: string; items: { option: SearchableOption; flatIndex: number }[] }[] = [];
@@ -93,7 +109,7 @@ export function SearchableSelect({
   }, [filteredOptions]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isMobile) return;
     function handleOutsideClick(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         commitTyped();
@@ -148,7 +164,72 @@ export function SearchableSelect({
     }
   }
 
-  const displayValue = isOpen ? query : selectedOption?.label ?? '';
+  const displayValue = isOpen && !isMobile ? query : selectedOption?.label ?? '';
+
+  const list = (
+    <>
+          <div className="px-5 sm:px-3 py-1.5 text-[11px] font-medium text-[#486361] border-b border-[#0D2625]/8 flex items-center justify-between">
+            <span>
+              {query.trim()
+                ? `${filteredOptions.length} resultado${filteredOptions.length === 1 ? '' : 's'}`
+                : allowCustom
+                  ? 'Escribe cualquier ciudad del mundo'
+                  : `${options.length} opciones, escribe para filtrar`}
+            </span>
+          </div>
+
+          {filteredOptions.length === 0 ? (
+            <div className="px-4 py-6 text-center text-sm text-[#486361]">
+              <p className="font-medium text-[#0D2625]">
+                No encontramos resultados para «{query}»
+              </p>
+              <p className="text-xs mt-1">
+                Prueba con otro nombre de ciudad, estado, país o código de aeropuerto (ej. BLA, CCS, MAD).
+              </p>
+            </div>
+          ) : (
+            groupedOptions.map((group) => (
+              <div key={group.name} role="group" aria-label={group.name}>
+                <p className="px-5 sm:px-3 pt-2.5 pb-1 text-xs font-semibold text-[#00695C] bg-[#F7FAFA] border-y border-[#0D2625]/6 first:border-t-0">
+                  {group.name}
+                </p>
+                {group.items.map(({ option, flatIndex }) => {
+                  const isSelected = option.value === value;
+                  const isHighlighted = flatIndex === highlightedIndex;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setHighlightedIndex(flatIndex)}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => selectOption(option)}
+                      className={`w-full text-left px-5 sm:px-3 py-3 sm:py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#E6F3F0] text-[#004D43]'
+                          : isHighlighted
+                            ? 'bg-[#F4F8F8] text-[#0D2625]'
+                            : 'text-[#0D2625] hover:bg-[#F4F8F8]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-base sm:text-sm font-medium truncate">{option.label}</p>
+                        {option.sublabel && (
+                          <p className="text-xs text-[#486361] truncate">{option.sublabel}</p>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <Check className="w-4 h-4 text-[#00695C] shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+    </>
+  );
 
   return (
     <div ref={containerRef} className={`relative ${isOpen ? 'z-50' : ''}`}>
@@ -182,7 +263,10 @@ export function SearchableSelect({
                 : placeholder
               : selectedOption?.label ?? placeholder
           }
+          readOnly={isMobile}
+          onClick={isMobile ? openSheet : undefined}
           onFocus={() => {
+            if (isMobile) return;
             setIsOpen(true);
             setQuery('');
           }}
@@ -216,7 +300,9 @@ export function SearchableSelect({
             aria-label={`Desplegar lista de ${label}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
-              if (isOpen) {
+              if (isMobile) {
+                openSheet();
+              } else if (isOpen) {
                 setIsOpen(false);
                 setQuery('');
               } else {
@@ -235,73 +321,38 @@ export function SearchableSelect({
         </div>
       </div>
 
-      {isOpen && (
+      {isOpen && isMobile && (
+        <MobileSheet title={label} onClose={cancel} full>
+          <div className="relative p-3 flex items-center">
+            <Search className="w-5 h-5 text-[#486361] pointer-events-none absolute left-6" aria-hidden="true" />
+            <input
+              ref={sheetInputRef}
+              type="text"
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-label={label}
+              aria-controls={listboxId}
+              value={query}
+              placeholder={selectedOption?.label ?? placeholder}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleKeyDown}
+              className="w-full h-13 pl-11 pr-4 rounded-2xl border-2 border-[#00695C] bg-white text-[#0D2625] placeholder:text-[#5F7977] outline-none"
+            />
+          </div>
+          <div id={listboxId} role="listbox" aria-label={label} className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-8">
+            {list}
+          </div>
+        </MobileSheet>
+      )}
+
+      {isOpen && !isMobile && (
         <div
           id={listboxId}
           role="listbox"
           aria-label={label}
           className="absolute z-50 left-0 right-0 mt-1.5 liquid-glass-menu animate-popover-in rounded-2xl max-h-72 overflow-y-auto overscroll-contain py-1.5"
         >
-          <div className="px-3 py-1.5 text-[11px] font-medium text-[#486361] border-b border-[#0D2625]/8 flex items-center justify-between">
-            <span>
-              {query.trim()
-                ? `${filteredOptions.length} resultado${filteredOptions.length === 1 ? '' : 's'}`
-                : allowCustom
-                  ? 'Escribe cualquier ciudad del mundo'
-                  : `${options.length} opciones, escribe para filtrar`}
-            </span>
-          </div>
-
-          {filteredOptions.length === 0 ? (
-            <div className="px-4 py-6 text-center text-sm text-[#486361]">
-              <p className="font-medium text-[#0D2625]">
-                No encontramos resultados para «{query}»
-              </p>
-              <p className="text-xs mt-1">
-                Prueba con otro nombre de ciudad, estado, país o código de aeropuerto (ej. BLA, CCS, MAD).
-              </p>
-            </div>
-          ) : (
-            groupedOptions.map((group) => (
-              <div key={group.name} role="group" aria-label={group.name}>
-                <p className="px-3 pt-2.5 pb-1 text-xs font-semibold text-[#00695C] bg-[#F7FAFA] border-y border-[#0D2625]/6 first:border-t-0">
-                  {group.name}
-                </p>
-                {group.items.map(({ option, flatIndex }) => {
-                  const isSelected = option.value === value;
-                  const isHighlighted = flatIndex === highlightedIndex;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      onMouseEnter={() => setHighlightedIndex(flatIndex)}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => selectOption(option)}
-                      className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#E6F3F0] text-[#004D43]'
-                          : isHighlighted
-                            ? 'bg-[#F4F8F8] text-[#0D2625]'
-                            : 'text-[#0D2625] hover:bg-[#F4F8F8]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{option.label}</p>
-                        {option.sublabel && (
-                          <p className="text-xs text-[#486361] truncate">{option.sublabel}</p>
-                        )}
-                      </div>
-                      {isSelected && (
-                        <Check className="w-4 h-4 text-[#00695C] shrink-0" aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))
-          )}
+          {list}
         </div>
       )}
     </div>

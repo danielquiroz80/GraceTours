@@ -292,6 +292,7 @@ export default function App() {
         <TripAssistant
           brief={brief}
           step={assistantStep}
+          isActive={activeSection === 'asistente'}
           onStepChange={setAssistantStep}
           onChange={handleBriefChange}
           onRouteChange={handleRouteChange}

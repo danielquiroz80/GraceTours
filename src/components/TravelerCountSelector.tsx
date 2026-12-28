@@ -66,7 +66,7 @@ export function TravelerCountSelector({
                 aria-label={`Disminuir adultos (${idPrefix})`}
                 disabled={group.adults <= 1}
                 onClick={() => updateCounts({ adults: group.adults - 1 })}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="w-10 h-10 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Minus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -82,7 +82,7 @@ export function TravelerCountSelector({
                 aria-label={`Aumentar adultos (${idPrefix})`}
                 disabled={!canAddMore}
                 onClick={() => updateCounts({ adults: group.adults + 1 })}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="w-10 h-10 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Plus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -103,7 +103,7 @@ export function TravelerCountSelector({
                 aria-label={`Disminuir niños hasta 12 años (${idPrefix})`}
                 disabled={group.children <= 0}
                 onClick={() => updateCounts({ children: group.children - 1 })}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="w-10 h-10 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Minus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -119,7 +119,7 @@ export function TravelerCountSelector({
                 aria-label={`Aumentar niños hasta 12 años (${idPrefix})`}
                 disabled={!canAddMore || group.children >= 10}
                 onClick={() => updateCounts({ children: group.children + 1 })}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="w-10 h-10 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Plus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -140,7 +140,7 @@ export function TravelerCountSelector({
                 aria-label={`Disminuir bebés (${idPrefix})`}
                 disabled={group.babies <= 0}
                 onClick={() => updateCounts({ babies: group.babies - 1 })}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="w-10 h-10 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Minus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -156,7 +156,7 @@ export function TravelerCountSelector({
                 aria-label={`Aumentar bebés (${idPrefix})`}
                 disabled={!canAddMore || group.babies >= 6}
                 onClick={() => updateCounts({ babies: group.babies + 1 })}
-                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="w-10 h-10 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-md text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Plus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -250,7 +250,7 @@ export function TravelerCountSelector({
               aria-label="Disminuir cantidad de adultos"
               disabled={group.adults <= 1}
               onClick={() => updateCounts({ adults: group.adults - 1 })}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -268,7 +268,7 @@ export function TravelerCountSelector({
               aria-label="Aumentar cantidad de adultos"
               disabled={!canAddMore}
               onClick={() => updateCounts({ adults: group.adults + 1 })}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -302,7 +302,7 @@ export function TravelerCountSelector({
               aria-label="Disminuir cantidad de niños hasta 12 años"
               disabled={group.children <= 0}
               onClick={() => updateCounts({ children: group.children - 1 })}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -320,7 +320,7 @@ export function TravelerCountSelector({
               aria-label="Aumentar cantidad de niños hasta 12 años"
               disabled={!canAddMore || group.children >= 10}
               onClick={() => updateCounts({ children: group.children + 1 })}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -354,7 +354,7 @@ export function TravelerCountSelector({
               aria-label="Disminuir cantidad de bebés"
               disabled={group.babies <= 0}
               onClick={() => updateCounts({ babies: group.babies - 1 })}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -372,7 +372,7 @@ export function TravelerCountSelector({
               aria-label="Aumentar cantidad de bebés"
               disabled={!canAddMore || group.babies >= 6}
               onClick={() => updateCounts({ babies: group.babies + 1 })}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-[#0D2625]/15 text-[#00695C] hover:bg-[#E6F3F0] active:scale-90 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

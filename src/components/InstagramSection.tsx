@@ -6,7 +6,7 @@ import { RevealOnScroll } from './RevealOnScroll';
 /** El perfil se muestra en vivo: las publicaciones nuevas aparecen solas. */
 export function InstagramSection() {
   return (
-    <section id="instagram" data-section className="py-20 lg:py-24 scroll-mt-10">
+    <section id="instagram" data-section className="py-14 sm:py-20 lg:py-24 scroll-mt-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <RevealOnScroll variant="zoom">
           <div className="ig-panel on-photo rounded-[36px] p-6 sm:p-10 lg:p-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_440px] items-center text-white">

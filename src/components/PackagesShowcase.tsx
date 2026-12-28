@@ -143,7 +143,7 @@ export function PackagesShowcase({
         </RevealOnScroll>
 
         <LiquidGlass tone="pearl" className="mt-4 rounded-[28px] p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div key={pkg.id} className="step-next relative min-h-[440px] lg:min-h-[640px] rounded-[20px] overflow-hidden text-white flex flex-col justify-end">
+          <div key={pkg.id} className="step-next relative min-h-[400px] lg:min-h-[640px] rounded-[20px] overflow-hidden text-white flex flex-col justify-end">
             <ImageWithFallback src={pkg.imageUrl} alt={pkg.imageAlt} fallbackTitle={pkg.title} className="absolute inset-0 w-full h-full object-cover" />
             <div className="on-photo relative p-3 sm:p-4">
               <LiquidGlass tone="deep" bezel={20} className="rounded-[20px] p-5">
@@ -222,7 +222,7 @@ export function PackagesShowcase({
 
   if (scope === 'nacional') return showcase;
   return (
-    <section id="paquetes" data-section className="py-20 lg:py-24">
+    <section id="paquetes" data-section className="py-14 sm:py-20 lg:py-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">{showcase}</div>
     </section>
   );

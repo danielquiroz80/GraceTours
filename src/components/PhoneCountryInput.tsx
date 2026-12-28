@@ -4,8 +4,13 @@ import {
   buildInternationalPhone,
   COUNTRY_DIAL_CODES,
   filterCountryDialCodes,
+  findCountryByDialCode,
   type CountryDialOption,
 } from '../data/phoneCountries';
+
+import { useIsMobile } from '../utils/useIsMobile';
+import { CountryFlag } from './CountryFlag';
+import { MobileSheet } from './MobileSheet';
 
 interface PhoneCountryInputProps {
   id: string;
@@ -29,6 +34,7 @@ export function PhoneCountryInput({
   onPhoneChange,
 }: PhoneCountryInputProps) {
   const listboxId = useId();
+  const isMobile = useIsMobile();
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
@@ -54,7 +60,7 @@ export function PhoneCountryInput({
   );
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isMobile) return;
     searchInputRef.current?.focus();
 
     function handleOutsideClick(e: MouseEvent) {
@@ -77,7 +83,7 @@ export function PhoneCountryInput({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleEsc, true);
     };
-  }, [isOpen]);
+  }, [isOpen, isMobile]);
 
   function handleSelectCountry(country: CountryDialOption) {
     setInternalCountryIso(country.iso);
@@ -88,11 +94,88 @@ export function PhoneCountryInput({
     phoneInputRef.current?.focus();
   }
 
-  function handleLocalNumberChange(nextLocal: string) {
+  function close() {
+    setIsOpen(false);
+    setCountryQuery('');
+  }
+
+  function handleLocalNumberChange(typed: string) {
+    // Un número pegado con indicativo ("+57 300...") cambia la bandera y el país
+    const match = typed.trim().startsWith('+') ? findCountryByDialCode(typed, selectedCountry) : undefined;
+    const country = match ?? selectedCountry;
+    const nextLocal = match ? typed.trim().slice(match.dialCode.length).trimStart() : typed;
+    if (country.iso !== selectedCountry.iso) {
+      setInternalCountryIso(country.iso);
+      onCountryIsoChange?.(country.iso);
+    }
     setInternalLocalNumber(nextLocal);
     onLocalNumberChange?.(nextLocal);
-    onPhoneChange(buildInternationalPhone(selectedCountry.dialCode, nextLocal));
+    onPhoneChange(buildInternationalPhone(country.dialCode, nextLocal));
   }
+
+  const picker = (
+    <>
+          <div className="p-2 border-b border-[#0D2625]/10 bg-[#F7FAFA]">
+            <div className="relative flex items-center">
+              <Search
+                className="w-3.5 h-3.5 text-[#486361] absolute left-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={countryQuery}
+                onChange={(e) => setCountryQuery(e.target.value)}
+                placeholder="Buscar país o indicador (ej. Colombia, +34)..."
+                aria-label="Buscar país"
+                className="w-full h-12 sm:h-9 pl-9 sm:pl-8 pr-3 rounded-lg border border-[#0D2625]/12 bg-white text-xs text-[#0D2625] placeholder:text-[#6E8684] focus:border-[#00695C] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div id={listboxId}
+            role="listbox"
+            aria-label="Seleccionar país e indicador telefónico"
+            className="sm:max-h-56 max-sm:flex-1 max-sm:min-h-0 overflow-y-auto overscroll-contain py-1 max-sm:pb-8">
+            {filteredCountries.length === 0 ? (
+              <p className="px-4 py-4 text-center text-xs text-[#486361]">
+                No encontramos ese país. Prueba con otro nombre o código (ej. +58, +57, +1).
+              </p>
+            ) : (
+              filteredCountries.map((country) => {
+                const isSelected = country.iso === selectedCountry.iso;
+                return (
+                  <button
+                    key={country.iso}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelectCountry(country)}
+                    className={`w-full text-left px-4 py-3.5 sm:px-3 sm:py-2 flex items-center justify-between gap-2 text-base sm:text-sm transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E6F3F0] text-[#004D43]'
+                        : 'text-[#0D2625] hover:bg-[#F4F8F8]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <CountryFlag iso={country.iso} />
+                      <span className="truncate font-medium">{country.name}</span>
+                    </span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono-tabular text-xs font-semibold text-[#00695C]">
+                        {country.dialCode}
+                      </span>
+                      {isSelected && (
+                        <Check className="w-3.5 h-3.5 text-[#00695C]" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+    </>
+  );
 
   return (
     <div ref={containerRef} className={`relative ${isOpen ? 'z-50' : ''}`}>
@@ -118,9 +201,7 @@ export function PhoneCountryInput({
           onClick={() => setIsOpen((prev) => !prev)}
           className="h-11 px-3 inline-flex items-center gap-1.5 border-r border-[#0D2625]/12 bg-[#F7FAFA] hover:bg-[#EDF4F4] rounded-l-lg text-sm font-medium text-[#0D2625] shrink-0 cursor-pointer transition-colors"
         >
-          <span aria-hidden="true" className="text-base leading-none">
-            {selectedCountry.flag}
-          </span>
+          <CountryFlag iso={selectedCountry.iso} />
           <span className="font-mono-tabular font-semibold text-[#00695C]">
             {selectedCountry.dialCode}
           </span>
@@ -135,6 +216,7 @@ export function PhoneCountryInput({
           ref={phoneInputRef}
           id={id}
           type="tel"
+          inputMode="tel"
           required
           autoComplete="tel-national"
           placeholder={selectedCountry.example}
@@ -156,71 +238,14 @@ export function PhoneCountryInput({
       )}
 
       {/* Searchable country dropdown */}
-      {isOpen && (
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label="Seleccionar país e indicador telefónico"
-          className="absolute z-50 left-0 right-0 mt-1.5 liquid-glass-menu animate-popover-in rounded-2xl overflow-hidden"
-        >
-          <div className="p-2 border-b border-[#0D2625]/10 bg-[#F7FAFA]">
-            <div className="relative flex items-center">
-              <Search
-                className="w-3.5 h-3.5 text-[#486361] absolute left-2.5 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={countryQuery}
-                onChange={(e) => setCountryQuery(e.target.value)}
-                placeholder="Buscar país o indicador (ej. Colombia, +34)..."
-                aria-label="Buscar país"
-                className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#0D2625]/12 bg-white text-xs text-[#0D2625] placeholder:text-[#6E8684] focus:border-[#00695C] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="max-h-56 overflow-y-auto overscroll-contain py-1">
-            {filteredCountries.length === 0 ? (
-              <p className="px-4 py-4 text-center text-xs text-[#486361]">
-                No encontramos ese país. Prueba con otro nombre o código (ej. +58, +57, +1).
-              </p>
-            ) : (
-              filteredCountries.map((country) => {
-                const isSelected = country.iso === selectedCountry.iso;
-                return (
-                  <button
-                    key={country.iso}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => handleSelectCountry(country)}
-                    className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#E6F3F0] text-[#004D43]'
-                        : 'text-[#0D2625] hover:bg-[#F4F8F8]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span aria-hidden="true" className="text-base leading-none shrink-0">
-                        {country.flag}
-                      </span>
-                      <span className="truncate font-medium">{country.name}</span>
-                    </span>
-                    <span className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono-tabular text-xs font-semibold text-[#00695C]">
-                        {country.dialCode}
-                      </span>
-                      {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#00695C]" aria-hidden="true" />
-                      )}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
+      {isOpen && isMobile && (
+        <MobileSheet title="País del teléfono" onClose={close} full>
+          {picker}
+        </MobileSheet>
+      )}
+      {isOpen && !isMobile && (
+        <div className="absolute z-50 left-0 right-0 mt-1.5 liquid-glass-menu animate-popover-in rounded-2xl overflow-hidden">
+          {picker}
         </div>
       )}
     </div>

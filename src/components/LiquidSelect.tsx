@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { useIsMobile } from '../utils/useIsMobile';
+import { MobileSheet } from './MobileSheet';
 
 export interface LiquidSelectOption<T extends string | number = string> {
   value: T;
@@ -57,6 +59,7 @@ export function LiquidSelect<T extends string | number = string>({
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsMobile();
   const menuRef = useRef<HTMLUListElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
@@ -129,7 +132,7 @@ export function LiquidSelect<T extends string | number = string>({
   }, [isOpen, computeCoords]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isMobile) return;
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node;
@@ -159,7 +162,7 @@ export function LiquidSelect<T extends string | number = string>({
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyEscape, true);
     };
-  }, [isOpen]);
+  }, [isOpen, isMobile]);
 
   function openMenu() {
     const idx = options.findIndex((o) => o.value === value);
@@ -206,39 +209,21 @@ export function LiquidSelect<T extends string | number = string>({
 
   const sizeClasses =
     size === 'xs'
-      ? 'h-8 px-2.5 text-xs rounded-lg gap-1.5'
+      ? 'h-11 sm:h-8 px-2.5 text-sm sm:text-xs rounded-lg gap-1.5'
       : size === 'sm'
-        ? 'h-9 px-2.5 text-xs sm:text-sm rounded-lg gap-1.5'
+        ? 'h-11 sm:h-9 px-2.5 text-sm sm:text-sm rounded-lg gap-1.5'
         : 'h-11 px-3.5 text-sm rounded-xl gap-2';
 
-  const itemPadding =
-    size === 'xs'
+  const itemPadding = isMobile
+    ? 'px-4 py-3.5 text-base'
+    : size === 'xs'
       ? 'px-2.5 py-1.5 text-xs'
       : size === 'sm'
         ? 'px-3 py-2 text-xs sm:text-sm'
         : 'px-3.5 py-2.5 text-sm';
 
-  const menuPortal =
-    isOpen && coords && typeof document !== 'undefined'
-      ? createPortal(
-          <ul
-            ref={menuRef}
-            id={listboxId}
-            role="listbox"
-            data-liquid-select-portal="true"
-            aria-labelledby={label ? labelId : undefined}
-            aria-label={!label ? ariaLabel : undefined}
-            style={{
-              position: 'fixed',
-              top: coords.top !== undefined ? `${coords.top}px` : undefined,
-              bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
-              left: `${coords.left}px`,
-              minWidth: `${coords.minWidth}px`,
-              maxWidth: `${coords.maxWidth}px`,
-              maxHeight: `${coords.maxHeight}px`,
-            }}
-            className="liquid-glass-menu animate-popover-in z-[200] rounded-2xl p-1.5 overflow-y-auto overscroll-contain"
-          >
+  const items = (
+    <>
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;
               const isActive = idx === activeIndex;
@@ -276,6 +261,38 @@ export function LiquidSelect<T extends string | number = string>({
                 </li>
               );
             })}
+    </>
+  );
+
+  const menuPortal = isMobile
+    ? isOpen && (
+        <MobileSheet title={label ?? ariaLabel ?? placeholder} onClose={() => setIsOpen(false)}>
+          <ul id={listboxId} role="listbox" aria-label={label ?? ariaLabel} className="min-h-0 overflow-y-auto overscroll-contain p-3 pb-8">
+            {items}
+          </ul>
+        </MobileSheet>
+      )
+    : isOpen && coords && typeof document !== 'undefined'
+      ? createPortal(
+          <ul
+            ref={menuRef}
+            id={listboxId}
+            role="listbox"
+            data-liquid-select-portal="true"
+            aria-labelledby={label ? labelId : undefined}
+            aria-label={!label ? ariaLabel : undefined}
+            style={{
+              position: 'fixed',
+              top: coords.top !== undefined ? `${coords.top}px` : undefined,
+              bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
+              left: `${coords.left}px`,
+              minWidth: `${coords.minWidth}px`,
+              maxWidth: `${coords.maxWidth}px`,
+              maxHeight: `${coords.maxHeight}px`,
+            }}
+            className="liquid-glass-menu animate-popover-in z-[200] rounded-2xl p-1.5 overflow-y-auto overscroll-contain"
+          >
+            {items}
           </ul>,
           document.body,
         )

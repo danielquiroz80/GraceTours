@@ -43,6 +43,7 @@ import { getWhatsAppLink } from '../utils/whatsapp';
 import { FLIGHT_BAGGAGE_OPTIONS, generateReferenceCode } from '../utils/tripCalculator';
 import { DateRangePickerField } from './DateRangePickerField';
 import { LiquidGlass } from './LiquidGlass';
+import { useBackToClose } from '../utils/backStack';
 import { RoutePicker } from './RoutePicker';
 import { TravelerCountSelector } from './TravelerCountSelector';
 import { SERVICE_ICONS, TripTicket } from './TripTicket';
@@ -51,6 +52,8 @@ interface TripAssistantProps {
   brief: TripBrief;
   /** 0 a 5 son preguntas; 6 es el resumen final */
   step: number;
+  /** El asistente está en pantalla */
+  isActive: boolean;
   onStepChange: (step: number) => void;
   onChange: (patch: Partial<TripBrief>) => void;
   onRouteChange: (route: { origin: string; destination: string }) => void;
@@ -128,6 +131,7 @@ function getUpcomingMonths(count: number): string[] {
 export function TripAssistant({
   brief,
   step,
+  isActive,
   onStepChange,
   onChange,
   onRouteChange,
@@ -144,6 +148,9 @@ export function TripAssistant({
   const [copyFailed, setCopyFailed] = useState(false);
   const [referenceCode, setReferenceCode] = useState(() => generateReferenceCode());
   const months = useMemo(() => getUpcomingMonths(8), []);
+
+  // En el asistente, "atrás" vuelve a la pregunta anterior
+  useBackToClose(isActive && step > 0, () => goTo(step - 1), step);
 
   const completion = getBriefCompletion(brief);
   const finished = step >= BRIEF_STEPS.length;
@@ -207,7 +214,7 @@ export function TripAssistant({
   const showFerry = isFerryRoute(brief.originCityId, brief.destination);
 
   return (
-    <section id="asistente" data-section className="py-24 lg:py-28 scroll-mt-4">
+    <section id="asistente" data-section className="py-14 sm:py-24 lg:py-28 scroll-mt-4">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mb-8 text-white">
           <h2 className="font-display font-bold text-balance text-4xl sm:text-5xl leading-[1.05] tracking-tight">
@@ -219,7 +226,7 @@ export function TripAssistant({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
-          <LiquidGlass id="asistente-panel" tone="pearl" className="scroll-mt-24 z-10 rounded-[28px] p-5 sm:p-8 min-h-[540px] flex flex-col">
+          <LiquidGlass id="asistente-panel" tone="pearl" className="scroll-mt-24 z-10 rounded-[28px] p-5 sm:p-8 sm:min-h-[540px] flex flex-col">
             <ol className="grid grid-cols-6 gap-1.5 sm:gap-2 mb-7">
               {BRIEF_STEPS.map((item, index) => {
                 const current = index === step;
@@ -247,6 +254,12 @@ export function TripAssistant({
                 );
               })}
             </ol>
+
+            {!finished && (
+              <p className="sm:hidden -mt-4 mb-3 text-sm font-semibold text-[#486361]">
+                Paso {step + 1} de {BRIEF_STEPS.length}: {BRIEF_STEPS[step].label}
+              </p>
+            )}
 
             <div key={step} className={`flex-1 ${direction === 'next' ? 'step-next' : 'step-back'}`}>
               {!finished && (
@@ -568,7 +581,7 @@ export function TripAssistant({
                   type="button"
                   onClick={handleNext}
                   disabled={step === 0 && !completion.destino}
-                  className="btn-sun"
+                  className="btn-sun max-sm:flex-1"
                 >
                   {step === 5 ? 'Ver mi resumen' : canSkip ? 'Definirlo con Grace' : 'Continuar'}
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />

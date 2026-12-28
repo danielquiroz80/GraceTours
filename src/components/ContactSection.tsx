@@ -2,6 +2,7 @@ import { ArrowRight, Clock, Mail, MapPin } from 'lucide-react';
 import { GRACE_BRAND } from '../data/catalog';
 import { getWhatsAppLink } from '../utils/whatsapp';
 import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
+import { CountryFlag } from './CountryFlag';
 import { LiquidGlass } from './LiquidGlass';
 import { RevealOnScroll } from './RevealOnScroll';
 
@@ -17,7 +18,7 @@ export function ContactSection({ progress, onStart }: ContactSectionProps) {
     { icon: Mail, text: GRACE_BRAND.email },
   ];
   return (
-    <section id="contacto" data-section className="on-photo py-24 lg:py-28 text-white">
+    <section id="contacto" data-section className="on-photo py-14 sm:py-24 lg:py-28 text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <RevealOnScroll variant="zoom">
           <LiquidGlass tone="clear" className="rounded-[36px] p-7 sm:p-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] items-end">
@@ -41,6 +42,7 @@ export function ContactSection({ progress, onStart }: ContactSectionProps) {
               </button>
               <a href={getWhatsAppLink('Hola Grace, quiero hacerte una consulta sobre un viaje.')} target="_blank" rel="noopener noreferrer" className="btn-clear">
                 <WhatsAppIcon className="w-5 h-5" />
+                <CountryFlag iso="VE" />
                 {GRACE_BRAND.whatsappDisplay}
               </a>
               <a href={GRACE_BRAND.instagramUrl} target="_blank" rel="noopener noreferrer" className="btn-clear">

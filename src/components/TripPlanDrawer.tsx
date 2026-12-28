@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useBackToClose } from '../utils/backStack';
 import { BUDGET_PREFERENCE_OPTIONS, GRACE_BRAND } from '../data/catalog';
 import type {
   AdvisoryFormData,
@@ -139,6 +140,8 @@ export function TripPlanDrawer({
     };
   }, [isOpen, onClose]);
 
+  useBackToClose(isOpen, onClose);
+
   if (!isOpen) return null;
 
   function handleSubmit(e: React.FormEvent) {
@@ -195,7 +198,7 @@ export function TripPlanDrawer({
       {/* Liquid Glass Drawer Content */}
       <div className="w-full max-w-xl liquid-glass-drawer animate-drawer-in h-full flex flex-col">
         {/* Drawer Header */}
-        <div className="px-6 py-5 border-b border-[#0D2625]/10 flex items-center justify-between gap-4">
+        <div className="px-5 sm:px-6 py-3 sm:py-5 border-b border-[#0D2625]/10 flex items-center justify-between gap-4">
           <div>
             <h2 id="drawer-plan-title" className="font-display text-2xl font-semibold text-[#0D2625]">
               Mi Plan de Viaje
@@ -211,7 +214,7 @@ export function TripPlanDrawer({
             type="button"
             onClick={onClose}
             aria-label="Cerrar Mi Plan de Viaje"
-            className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-[#486361] hover:text-[#0D2625] hover:bg-[#EFF4F4] transition-colors cursor-pointer"
+            className="w-12 h-12 shrink-0 inline-flex items-center justify-center rounded-full text-[#486361] hover:text-[#0D2625] hover:bg-[#EFF4F4] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>

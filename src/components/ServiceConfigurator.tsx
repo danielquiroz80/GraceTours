@@ -1177,7 +1177,7 @@ export function ServiceConfigurator({
                         onClick={() =>
                           setFerry((f) => ({ ...f, seniors: Math.max(0, f.seniors - 1) }))
                         }
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Minus className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -1194,7 +1194,7 @@ export function ServiceConfigurator({
                         onClick={() =>
                           setFerry((f) => ({ ...f, seniors: Math.min(f.adults, f.seniors + 1) }))
                         }
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -1398,7 +1398,7 @@ export function ServiceConfigurator({
                             setHotel((h) => ({ ...h, nights: nextNights, checkOutDate: nextCheckOut }));
                             if (hotel.checkInDate) syncDateSelection(hotel.checkInDate, nextCheckOut);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1417,7 +1417,7 @@ export function ServiceConfigurator({
                             setHotel((h) => ({ ...h, nights: nextNights, checkOutDate: nextCheckOut }));
                             if (hotel.checkInDate) syncDateSelection(hotel.checkInDate, nextCheckOut);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1440,7 +1440,7 @@ export function ServiceConfigurator({
                           onClick={() =>
                             setHotel((h) => ({ ...h, rooms: Math.max(1, h.rooms - 1) }))
                           }
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1454,7 +1454,7 @@ export function ServiceConfigurator({
                           onClick={() =>
                             setHotel((h) => ({ ...h, rooms: Math.min(8, h.rooms + 1) }))
                           }
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1866,7 +1866,7 @@ export function ServiceConfigurator({
                             setInsurance((i) => ({ ...i, days: nextDays, endDate: nextEnd }));
                             if (insurance.startDate) syncDateSelection(insurance.startDate, nextEnd);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1885,7 +1885,7 @@ export function ServiceConfigurator({
                             setInsurance((i) => ({ ...i, days: nextDays, endDate: nextEnd }));
                             if (insurance.startDate) syncDateSelection(insurance.startDate, nextEnd);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -2040,7 +2040,7 @@ export function ServiceConfigurator({
     <section
       id="planificador"
       data-section
-      className="scroll-mt-20 md:scroll-mt-24 py-20 lg:py-24"
+      className="scroll-mt-20 md:scroll-mt-24 py-14 sm:py-20 lg:py-24"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <RevealOnScroll variant="blur-rise">
