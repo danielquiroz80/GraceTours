@@ -1,0 +1,6 @@
+{
+  "name": "Grace Tours — Agencia de Viajes en Puerto La Cruz",
+  "description": "Agencia de viajes personalizada en Puerto La Cruz, Venezuela. Planifica y cotiza boletería, ferris a Margarita, traslados nacionales, hotelería, seguros de viaje y paquetes turísticos con acompañamiento directo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
