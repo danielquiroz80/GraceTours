@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Check,
   Copy,
   ExternalLink,
@@ -7,6 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useBackToClose } from '../utils/backStack';
 import { BUDGET_PREFERENCE_OPTIONS, GRACE_BRAND } from '../data/catalog';
 import type {
   AdvisoryFormData,
@@ -25,6 +27,7 @@ import { LiquidSelect } from './LiquidSelect';
 import { PhoneCountryInput } from './PhoneCountryInput';
 import { TravelerCountSelector } from './TravelerCountSelector';
 import type { TravelerGroup } from '../utils/travelerCount';
+import { getBriefLines, getBriefProgress, type TripBrief } from '../utils/tripBrief';
 
 interface TripPlanDrawerProps {
   isOpen: boolean;
@@ -36,6 +39,10 @@ interface TripPlanDrawerProps {
   onSaveDossier: (dossier: SubmittedDossier) => void;
   autoEstimatedDate?: string;
   syncedTravelers?: TravelerGroup;
+  /** Respuestas del asistente, para no pedirlas dos veces */
+  brief: TripBrief;
+  checkedReqs: string[];
+  onOpenAssistant: () => void;
 }
 
 const INITIAL_FORM: AdvisoryFormData = {
@@ -63,6 +70,9 @@ export function TripPlanDrawer({
   onSaveDossier,
   autoEstimatedDate = '',
   syncedTravelers,
+  brief,
+  checkedReqs,
+  onOpenAssistant,
 }: TripPlanDrawerProps) {
   const [formData, setFormData] = useState<AdvisoryFormData>(INITIAL_FORM);
   const [phoneCountryIso, setPhoneCountryIso] = useState('VE');
@@ -99,6 +109,16 @@ export function TripPlanDrawer({
     }));
   }, [syncedTravelers, hasManualTravelerEdit]);
 
+  // El nombre y el presupuesto dados en el asistente llegan ya escritos al formulario
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || brief.name,
+      budgetPreference:
+        brief.budget && prev.budgetPreference === 'abierto' ? brief.budget : prev.budgetPreference,
+    }));
+  }, [isOpen]);
+
   useEffect(() => {
     if (activeConfirmation && scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' });
@@ -120,6 +140,8 @@ export function TripPlanDrawer({
     };
   }, [isOpen, onClose]);
 
+  useBackToClose(isOpen, onClose);
+
   if (!isOpen) return null;
 
   function handleSubmit(e: React.FormEvent) {
@@ -129,7 +151,12 @@ export function TripPlanDrawer({
     if (Object.keys(validationErrors).length > 0) return;
 
     const refCode = generateReferenceCode();
-    const formattedSummary = formatTripDossierText(items, formData, refCode);
+    const formattedSummary = formatTripDossierText(
+      items,
+      formData,
+      refCode,
+      getBriefLines({ ...brief, travelersConfirmed: false, dateMode: '', budget: '' }, checkedReqs),
+    );
     const dossier: SubmittedDossier = {
       referenceCode: refCode,
       submittedAt: new Date().toISOString(),
@@ -171,7 +198,7 @@ export function TripPlanDrawer({
       {/* Liquid Glass Drawer Content */}
       <div className="w-full max-w-xl liquid-glass-drawer animate-drawer-in h-full flex flex-col">
         {/* Drawer Header */}
-        <div className="px-6 py-5 border-b border-[#0D2625]/10 flex items-center justify-between gap-4">
+        <div className="px-5 sm:px-6 py-3 sm:py-5 border-b border-[#0D2625]/10 flex items-center justify-between gap-4">
           <div>
             <h2 id="drawer-plan-title" className="font-display text-2xl font-semibold text-[#0D2625]">
               Mi Plan de Viaje
@@ -187,7 +214,7 @@ export function TripPlanDrawer({
             type="button"
             onClick={onClose}
             aria-label="Cerrar Mi Plan de Viaje"
-            className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-[#486361] hover:text-[#0D2625] hover:bg-[#EFF4F4] transition-colors cursor-pointer"
+            className="w-12 h-12 shrink-0 inline-flex items-center justify-center rounded-full text-[#486361] hover:text-[#0D2625] hover:bg-[#EFF4F4] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -206,7 +233,7 @@ export function TripPlanDrawer({
                   Tu resumen está listo para Grace
                 </h3>
                 <p className="text-sm text-[#486361] mt-2 leading-relaxed">
-                  Envía este resumen por WhatsApp o cópialo para recibir confirmación de tarifas
+                  Envía este resumen por WhatsApp o cópialo para recibir precio y horarios
                   vigentes, disponibilidad real y opciones de compra segura.
                 </p>
 
@@ -274,6 +301,25 @@ export function TripPlanDrawer({
             </div>
           ) : (
             <>
+              {/* Resumen del asistente */}
+              <button
+                type="button"
+                onClick={onOpenAssistant}
+                className="choice w-full p-4 flex items-center justify-between gap-4"
+              >
+                <span>
+                  <span className="block font-semibold text-[#0D2625]">
+                    {getBriefProgress(brief) > 0 ? 'Continuar con el asistente' : 'Prefiero que me guíen'}
+                  </span>
+                  <span className="block text-sm text-[#486361]">
+                    {getBriefProgress(brief) > 0
+                      ? `Tu resumen va al ${getBriefProgress(brief)}% e incluye los servicios de este plan.`
+                      : 'Seis preguntas y tu resumen sale listo para WhatsApp.'}
+                  </span>
+                </span>
+                <ArrowRight className="w-5 h-5 shrink-0 text-[#00695C]" aria-hidden="true" />
+              </button>
+
               {/* Section 1: Added Services */}
               <div>
                 <div className="flex items-center justify-between gap-4 mb-3">

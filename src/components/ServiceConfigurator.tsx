@@ -17,8 +17,6 @@ import {
   HOTEL_MEAL_PLANS,
   HOTEL_PREFERENCE_OPTIONS,
   HOTEL_TIER_OPTIONS,
-  INTERNATIONAL_CITIES,
-  NATIONAL_CITIES,
   SERVICE_CATEGORY_META,
   TRANSFER_ROUTES,
 } from '../data/catalog';
@@ -55,22 +53,47 @@ import {
   formatFlightBaggageSummary,
   getAvailableTransportForRoute,
   getCityById,
+  getHotelDestination,
 } from '../utils/tripCalculator';
 import {
   createTravelerGroup,
   formatTravelerGroupSummary,
   type TravelerGroup,
 } from '../utils/travelerCount';
+import { CITY_OPTIONS } from '../utils/cityOptions';
 import { BaggageSizeIcon } from './BaggageSizeIcon';
+import { FerryRouteMap } from './FerryRouteMap';
 import { DateRangePickerField } from './DateRangePickerField';
 import { LiquidSelect, type LiquidSelectOption } from './LiquidSelect';
 import { RevealOnScroll } from './RevealOnScroll';
 import { SearchableSelect } from './SearchableSelect';
 import { TravelerCountSelector } from './TravelerCountSelector';
 
+export type ConfigurableService = Exclude<ServiceCategory, 'paquetes'>;
+
+/** Ruta que pasa de un servicio a otro, incluso entre la zona mundial y la local. */
+export interface RouteSeed {
+  mode: RouteTransportOption['mode'];
+  originCityId: string;
+  destinationCityId: string;
+  tripType: FlightConfig['tripType'];
+  startDate: string;
+  endDate: string;
+  travelers: TravelerGroup;
+}
+
 interface ServiceConfiguratorProps {
-  activeTab: Exclude<ServiceCategory, 'paquetes'>;
-  onTabChange: (tab: Exclude<ServiceCategory, 'paquetes'>) => void;
+  /** 'mundo': boletos, hoteles y seguros. 'local': ferry y traslados en Venezuela. */
+  area: 'mundo' | 'local';
+  /** null muestra solo las opciones, sin formulario */
+  activeTab: ConfigurableService | null;
+  onTabChange: (tab: ConfigurableService) => void;
+  onSendRoute: (seed: RouteSeed) => void;
+  routeSeed: RouteSeed | null;
+  onOpenLocal?: () => void;
+  /** Ruta elegida en el asistente */
+  briefOrigin?: string;
+  briefDestination?: string;
   onAddItem: (item: Omit<TripPlanItem, 'id' | 'createdAt'>) => void;
   onOpenPlan: () => void;
   planCount: number;
@@ -79,32 +102,13 @@ interface ServiceConfiguratorProps {
 }
 
 const TABS: {
-  id: Exclude<ServiceCategory, 'paquetes'>;
+  id: ConfigurableService;
   label: string;
   icon: typeof Plane;
 }[] = [
-  { id: 'boleteria', label: 'Rutas y Vuelos', icon: Plane },
-  { id: 'ferry', label: 'Ferris PLC', icon: Ship },
-  { id: 'hoteleria', label: 'Hotelería', icon: BedDouble },
-  { id: 'traslados', label: 'Traslados', icon: Car },
-  { id: 'seguros', label: 'Seguros', icon: ShieldCheck },
-];
-
-const CITY_SEARCH_OPTIONS: SearchableOption[] = [
-  ...NATIONAL_CITIES.map((city) => ({
-    value: city.id,
-    label: `${city.name}${city.airportCode ? ` (${city.airportCode})` : ''}`,
-    sublabel: city.region,
-    group: `Venezuela (${NATIONAL_CITIES.length} ciudades)`,
-    keywords: `${city.name} ${city.airportCode ?? ''} ${city.region} venezuela nacional`,
-  })),
-  ...INTERNATIONAL_CITIES.map((city) => ({
-    value: city.id,
-    label: `${city.name}${city.airportCode ? ` (${city.airportCode})` : ''}`,
-    sublabel: city.region,
-    group: `Internacionales (${INTERNATIONAL_CITIES.length} destinos)`,
-    keywords: `${city.name} ${city.airportCode ?? ''} ${city.region} internacional`,
-  })),
+  { id: 'boleteria', label: 'Boletos aéreos', icon: Plane },
+  { id: 'hoteleria', label: 'Hoteles', icon: BedDouble },
+  { id: 'seguros', label: 'Seguro de viaje', icon: ShieldCheck },
 ];
 
 const NATIONAL_HOTEL_OPTIONS: SearchableOption[] = HOTEL_DESTINATIONS.filter(
@@ -113,19 +117,15 @@ const NATIONAL_HOTEL_OPTIONS: SearchableOption[] = HOTEL_DESTINATIONS.filter(
   value: dest.id,
   label: dest.name,
   sublabel: dest.region,
-  group: 'Venezuela (Hotelería Nacional)',
+  group: 'Venezuela',
   keywords: `${dest.name} ${dest.region} nacional venezuela`,
 }));
 
-const INTERNATIONAL_HOTEL_OPTIONS: SearchableOption[] = HOTEL_DESTINATIONS.filter(
-  (dest) => dest.scope === 'internacional',
-).map((dest) => ({
-  value: dest.id,
-  label: dest.name,
-  sublabel: dest.region,
-  group: 'Destinos Internacionales (Asesoría)',
-  keywords: `${dest.name} ${dest.region} internacional`,
-}));
+// Los hoteles del catálogo local conservan sus notas; el resto usa las ciudades del mundo
+const HOTEL_SEARCH_OPTIONS: SearchableOption[] = [
+  ...CITY_OPTIONS.filter((opt) => opt.group !== 'Venezuela'),
+  ...NATIONAL_HOTEL_OPTIONS,
+];
 
 function getTransportIcon(mode: RouteTransportOption['mode']) {
   if (mode === 'ferry') return Ship;
@@ -134,14 +134,21 @@ function getTransportIcon(mode: RouteTransportOption['mode']) {
 }
 
 export function ServiceConfigurator({
-  activeTab,
+  area,
+  activeTab: chosenTab,
   onTabChange,
+  onSendRoute,
+  routeSeed,
+  onOpenLocal,
+  briefOrigin = '',
+  briefDestination = '',
   onAddItem,
   onOpenPlan,
   planCount,
   onDateSummaryChange,
   onTravelerGroupChange,
 }: ServiceConfiguratorProps) {
+  const activeTab: ConfigurableService = chosenTab ?? (area === 'mundo' ? 'boleteria' : 'ferry');
   const [justAddedMessage, setJustAddedMessage] = useState<string | null>(null);
   const todayIso = useMemo(() => getTodayIso(), []);
 
@@ -192,7 +199,7 @@ export function ServiceConfigurator({
       observer?.disconnect();
       window.removeEventListener('resize', updateLens);
     };
-  }, [activeTab]);
+  }, [activeTab, chosenTab]);
 
   useEffect(() => {
     const btn = tabButtonRefs.current[activeTab];
@@ -207,12 +214,12 @@ export function ServiceConfigurator({
       });
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeTab]);
+  }, [activeTab, chosenTab]);
 
   // Flight & Route state (dates start empty so calendar opens on current system date)
   const [flight, setFlight] = useState<FlightConfig>(() => ({
-    originCityId: 'plc',
-    destinationCityId: 'margarita',
+    originCityId: '',
+    destinationCityId: '',
     tripType: 'ida_vuelta',
     departureDate: '',
     returnDate: '',
@@ -245,8 +252,8 @@ export function ServiceConfigurator({
 
   // Hotel state
   const [hotel, setHotel] = useState<HotelConfig>(() => ({
-    scope: 'nacional',
-    destinationId: 'margarita',
+    scope: 'internacional',
+    destinationId: '',
     nights: 3,
     rooms: 1,
     adults: 2,
@@ -261,16 +268,8 @@ export function ServiceConfigurator({
     checkOutDate: '',
   }));
 
-  const hotelSearchOptions = useMemo(
-    () =>
-      hotel.scope === 'internacional'
-        ? [...INTERNATIONAL_HOTEL_OPTIONS, ...NATIONAL_HOTEL_OPTIONS]
-        : [...NATIONAL_HOTEL_OPTIONS, ...INTERNATIONAL_HOTEL_OPTIONS],
-    [hotel.scope],
-  );
-
   const selectedHotelDestination = useMemo(
-    () => HOTEL_DESTINATIONS.find((d) => d.id === hotel.destinationId) ?? HOTEL_DESTINATIONS[0],
+    () => getHotelDestination(hotel.destinationId),
     [hotel.destinationId],
   );
 
@@ -303,7 +302,7 @@ export function ServiceConfigurator({
 
   // Insurance state
   const [insurance, setInsurance] = useState<InsuranceConfig>({
-    region: 'europa_schengen',
+    region: 'mundial',
     days: 10,
     startDate: '',
     endDate: '',
@@ -342,16 +341,15 @@ export function ServiceConfigurator({
       ? !hasFlightOnRoute && roadOnlyRouteOption
         ? {
             headline: `Traslado ${getCityById(flight.originCityId).name} → ${getCityById(flight.destinationCityId).name}`,
-            summaryLine: `Ruta terrestre directa · ${roadOnlyRouteOption.durationLabel}`,
+            summaryLine: 'Ruta terrestre directa',
             keyFacts: [
               { label: 'Origen', value: getCityById(flight.originCityId).name },
               { label: 'Destino', value: getCityById(flight.destinationCityId).name },
               { label: 'Modalidad', value: 'Traslado terrestre privado' },
-              { label: 'Duración aprox.', value: roadOnlyRouteOption.durationLabel },
             ],
             advisoryNotes: [
               roadOnlyRouteOption.detail,
-              'Esta ruta no tiene vuelo comercial directo; puedes configurarla en la pestaña de Traslados con un clic.',
+              'Esta ruta no tiene vuelo comercial directo; puedes pedirla como traslado con un clic.',
             ],
           }
         : flightBrief
@@ -363,11 +361,82 @@ export function ServiceConfigurator({
             ? transferBrief
             : insuranceBrief;
 
+  const routeMissing = !flight.originCityId || !flight.destinationCityId;
   const isSameFlightCity =
-    activeTab === 'boleteria' && flight.originCityId === flight.destinationCityId;
+    activeTab === 'boleteria' &&
+    (routeMissing || flight.originCityId === flight.destinationCityId);
+
+  // La ruta del asistente llega ya escrita a boletos y hoteles
+  useEffect(() => {
+    if (area !== 'mundo') return;
+    if (briefOrigin || briefDestination) {
+      setFlight((f) => ({
+        ...f,
+        originCityId: briefOrigin || f.originCityId,
+        destinationCityId: briefDestination || f.destinationCityId,
+      }));
+    }
+    if (briefDestination) {
+      const known = HOTEL_DESTINATIONS.some((d) => d.id === briefDestination);
+      setHotel((h) => ({
+        ...h,
+        destinationId: briefDestination,
+        scope: known ? 'nacional' : getHotelDestination(briefDestination).scope,
+      }));
+    }
+  }, [area, briefOrigin, briefDestination]);
+
+  useEffect(() => {
+    if (!routeSeed || (routeSeed.mode === 'vuelo') !== (area === 'mundo')) return;
+    applyRoute(routeSeed);
+  }, [area, routeSeed]);
 
   function triggerAddedFeedback(label: string) {
     setJustAddedMessage(label);
+  }
+
+  function applyRoute(seed: RouteSeed) {
+    const { adults, children, babies, childAges, babyAgesMonths } = seed.travelers;
+    const people = {
+      adults: Math.max(1, adults),
+      children,
+      babies,
+      childAges: [...childAges],
+      babyAgesMonths: [...babyAgesMonths],
+    };
+    if (seed.mode === 'ferry') {
+      setFerry((f) => ({
+        ...f,
+        ...people,
+        seniors: Math.min(f.seniors, people.adults),
+        route: seed.originCityId === 'margarita' ? 'margarita_plc' : 'plc_margarita',
+        tripType: seed.tripType,
+        departureDate: seed.startDate || f.departureDate,
+        returnDate: seed.endDate || f.returnDate,
+      }));
+      return;
+    }
+    const route = { originCityId: seed.originCityId, destinationCityId: seed.destinationCityId };
+    if (seed.mode === 'traslado') {
+      setTransfer((t) => ({
+        ...t,
+        ...people,
+        ...route,
+        localPresetId: undefined,
+        tripType: seed.tripType,
+        travelDate: seed.startDate || t.travelDate,
+        returnDate: seed.endDate || t.returnDate,
+      }));
+      return;
+    }
+    setFlight((f) => ({
+      ...f,
+      ...people,
+      ...route,
+      tripType: seed.tripType,
+      departureDate: seed.startDate || f.departureDate,
+      returnDate: seed.endDate || f.returnDate,
+    }));
   }
 
   function switchFromRouteToMode(
@@ -376,53 +445,27 @@ export function ServiceConfigurator({
     destinationCityId: string,
   ) {
     setJustAddedMessage(null);
-    if (mode === 'ferry') {
-      setFerry((f) => ({
-        ...f,
-        route: originCityId === 'margarita' ? 'margarita_plc' : 'plc_margarita',
-        tripType: flight.tripType,
-        departureDate: flight.departureDate || f.departureDate,
-        returnDate: flight.returnDate || f.returnDate,
-        adults: Math.max(1, flight.adults),
-        children: flight.children,
-        babies: flight.babies,
-        childAges: [...flight.childAges],
-        babyAgesMonths: [...flight.babyAgesMonths],
-      }));
-      onTabChange('ferry');
-      return;
-    }
-
-    if (mode === 'traslado') {
-      setTransfer((t) => ({
-        ...t,
-        originCityId,
-        destinationCityId,
-        localPresetId: undefined,
-        tripType: flight.tripType,
-        adults: Math.max(1, flight.adults),
-        children: flight.children,
-        babies: flight.babies,
-        childAges: [...flight.childAges],
-        babyAgesMonths: [...flight.babyAgesMonths],
-        travelDate: flight.departureDate || t.travelDate,
-        returnDate: flight.returnDate || t.returnDate,
-      }));
-      onTabChange('traslados');
-      return;
-    }
-
-    setFlight((f) => ({
-      ...f,
+    const source = activeTab === 'traslados' ? transfer : flight;
+    onSendRoute({
+      mode,
       originCityId,
       destinationCityId,
-    }));
-    onTabChange('boleteria');
+      tripType: source.tripType,
+      startDate: activeTab === 'traslados' ? transfer.travelDate : flight.departureDate,
+      endDate: source.returnDate,
+      travelers: createTravelerGroup(
+        source.adults,
+        source.children,
+        source.babies,
+        source.childAges,
+        source.babyAgesMonths,
+      ),
+    });
   }
 
   function handleAddCurrentService() {
     if (activeTab === 'boleteria') {
-      if (flight.originCityId === flight.destinationCityId) return;
+      if (isSameFlightCity) return;
       if (!hasFlightOnRoute) {
         switchFromRouteToMode('traslado', flight.originCityId, flight.destinationCityId);
         return;
@@ -488,7 +531,7 @@ export function ServiceConfigurator({
         categoryLabel: SERVICE_CATEGORY_META.ferry.label,
         title: routeName,
         details: [
-          `${ferry.tripType === 'ida_vuelta' ? 'Ida y vuelta' : 'Solo ida'} · Horario preferido: ${ferry.scheduleSlot === 'manana' ? 'Mañana (07:00 – 08:30)' : 'Tarde (01:00 – 03:00)'}`,
+          `${ferry.tripType === 'ida_vuelta' ? 'Ida y vuelta' : 'Solo ida'} · Prefiero salir ${ferry.scheduleSlot === 'manana' ? 'en la mañana' : 'en la tarde'}`,
           `${formatTravelerGroupSummary(ferryGroup)}${ferry.seniors > 0 ? ` · Incluye ${ferry.seniors} tercera edad` : ''} · Clase ${classMap[ferry.seatClass]}`,
           `${vehicleMap[ferry.vehicleType]} · ${ferryDateText}`,
         ],
@@ -498,7 +541,7 @@ export function ServiceConfigurator({
     }
 
     if (activeTab === 'hoteleria') {
-      const dest = HOTEL_DESTINATIONS.find((d) => d.id === hotel.destinationId) ?? HOTEL_DESTINATIONS[0];
+      const dest = getHotelDestination(hotel.destinationId);
       const tierOption = HOTEL_TIER_OPTIONS.find((t) => t.id === hotel.tier) ?? HOTEL_TIER_OPTIONS[3];
       const mealOption = HOTEL_MEAL_PLANS.find((m) => m.id === hotel.mealPlan) ?? HOTEL_MEAL_PLANS[1];
       const prefLabels = (hotel.preferences ?? [])
@@ -608,89 +651,7 @@ export function ServiceConfigurator({
     triggerAddedFeedback(title);
   }
 
-  return (
-    <section
-      id="planificador"
-      className="scroll-mt-20 md:scroll-mt-24 py-14 lg:py-20 bg-transparent border-b border-white/60"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <RevealOnScroll variant="blur-rise">
-          {/* Centered Section Heading */}
-          <div className="max-w-2xl mx-auto text-center mb-8 sm:mb-10">
-            <p className="text-sm font-semibold text-[#00695C] mb-2">
-              01. Planificador interactivo
-            </p>
-            <h2 className="font-display text-balance text-3xl sm:text-4xl font-semibold tracking-tight text-[#0D2625]">
-              Arma tu viaje antes de hablar con tu asesora
-            </h2>
-            <p className="text-base text-[#486361] mt-3 leading-relaxed">
-              Busca cualquier ciudad, selecciona tus fechas con facilidad y agrega lo que necesitas a tu plan.
-              Grace recibe todo organizado para confirmarte tarifas reales y acompañarte en la compra.
-            </p>
-          </div>
-        </RevealOnScroll>
-
-        {/* Centered Liquid Glass Service Tab Strip with Sliding Glass Lens */}
-        <RevealOnScroll variant="zoom" delayMs={50} className="flex justify-center mb-8">
-            <div
-              ref={tabListRef}
-              role="tablist"
-              aria-label="Servicios para configurar"
-              className="relative liquid-glass-rail flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl w-full sm:w-fit"
-            >
-              {lensStyle.ready && (
-                <span
-                  aria-hidden="true"
-                  className="liquid-glass-lens pointer-events-none absolute left-0 top-0 rounded-xl z-0"
-                  style={{
-                    width: `${lensStyle.width}px`,
-                    height: `${lensStyle.height}px`,
-                    transform: `translate3d(${lensStyle.left}px, ${lensStyle.top}px, 0)`,
-                    transition:
-                      'transform 380ms cubic-bezier(0.22, 1.25, 0.36, 1), width 320ms cubic-bezier(0.16, 1, 0.3, 1), height 320ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  }}
-                />
-              )}
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const selected = activeTab === tab.id;
-                const iconAnim = selected
-                  ? tab.id === 'boleteria'
-                    ? 'animate-plane-glide'
-                    : tab.id === 'ferry'
-                      ? 'animate-ship-bob'
-                      : 'animate-icon-float'
-                  : '';
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabButtonRefs.current[tab.id] = el;
-                    }}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    aria-controls={`panel-${tab.id}`}
-                    id={`tab-${tab.id}`}
-                    onClick={() => {
-                      onTabChange(tab.id);
-                      setJustAddedMessage(null);
-                    }}
-                    className={`relative z-10 inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold rounded-xl transition-colors duration-200 whitespace-nowrap flex-1 sm:flex-initial cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00695C] ${
-                      selected
-                        ? `${lensStyle.ready ? '' : 'liquid-glass-lens '}text-[#00695C]`
-                        : 'text-[#486361] hover:text-[#0D2625] hover:bg-white/40'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${iconAnim}`} aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </RevealOnScroll>
-
-          {/* Unified Liquid Glass Configurator Workspace (No overflow-hidden so combobox/calendar popovers never clip) */}
+  const panel = (
           <RevealOnScroll variant="rise" delayMs={90}>
             <div
               role="tabpanel"
@@ -698,6 +659,9 @@ export function ServiceConfigurator({
               aria-labelledby={`tab-${activeTab}`}
               className="liquid-glass-surface rounded-3xl"
             >
+            {activeTab === 'ferry' && (
+              <FerryRouteMap returning={ferry.route === 'margarita_plc'} withCar={ferry.vehicleType !== 'ninguno'} />
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#0D2625]/10">
               {/* Left 7 cols: Interactive Controls */}
               <div key={activeTab} className="lg:col-span-7 p-5 sm:p-8 animate-glass-panel">
@@ -718,8 +682,9 @@ export function ServiceConfigurator({
                       id="flight-origin"
                       label="Ciudad de inicio"
                       value={flight.originCityId}
-                      options={CITY_SEARCH_OPTIONS}
-                      placeholder="Buscar origen (ej. Puerto La Cruz, Caracas)..."
+                      options={CITY_OPTIONS}
+                      allowCustom
+                      placeholder="Escribe cualquier ciudad"
                       onChange={(val) => setFlight((f) => ({ ...f, originCityId: val }))}
                     />
 
@@ -747,15 +712,20 @@ export function ServiceConfigurator({
                       id="flight-destination"
                       label="Ciudad de destino"
                       value={flight.destinationCityId}
-                      options={CITY_SEARCH_OPTIONS}
-                      placeholder="Buscar destino (ej. Margarita, Madrid)..."
+                      options={CITY_OPTIONS}
+                      allowCustom
+                      placeholder="Escribe cualquier destino"
                       onChange={(val) => setFlight((f) => ({ ...f, destinationCityId: val }))}
                     />
                   </div>
 
-                  {isSameFlightCity ? (
+                  {routeMissing ? (
+                    <p className="text-[15px] text-[#486361]">
+                      Escribe de dónde sales y a dónde vas para continuar.
+                    </p>
+                  ) : isSameFlightCity ? (
                     <p role="alert" className="text-sm text-[#A63A2B] font-medium">
-                      La ciudad de inicio y la de destino son iguales. Selecciona otra ciudad para ver el transporte disponible.
+                      El origen y el destino son iguales. Cambia uno de los dos.
                     </p>
                   ) : (
                     <div
@@ -764,7 +734,7 @@ export function ServiceConfigurator({
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-xs font-semibold text-[#00695C]">
-                          Transporte disponible en esta ruta ({availableRouteTransports.length}{' '}
+                          Formas de hacer esta ruta ({availableRouteTransports.length}{' '}
                           {availableRouteTransports.length === 1 ? 'opción' : 'opciones'})
                         </p>
                         <span className="text-xs text-[#486361]">
@@ -805,9 +775,6 @@ export function ServiceConfigurator({
                                   </div>
                                   <p className="text-xs text-[#486361] mt-0.5 leading-relaxed">
                                     {option.detail}
-                                  </p>
-                                  <p className="text-xs text-[#0D2625] mt-1 font-mono-tabular">
-                                    {option.durationLabel}
                                   </p>
                                 </div>
                               </div>
@@ -1039,7 +1006,7 @@ export function ServiceConfigurator({
                               {
                                 value: 'economica',
                                 label: 'Económica',
-                                description: 'Tarifa estándar en cabina principal',
+                                description: 'Cabina principal',
                               },
                               {
                                 value: 'ejecutiva',
@@ -1120,22 +1087,22 @@ export function ServiceConfigurator({
                         {
                           value: 'ninguno',
                           label: 'Sin vehículo (solo pasajeros)',
-                          description: 'Embarque peatonal · 2 h antes',
+                          description: 'Embarque a pie',
                         },
                         {
                           value: 'sedan',
                           label: 'Vehículo Sedán / Compacto',
-                          description: 'Automóvil estándar · 3 h antes',
+                          description: 'Automóvil estándar',
                         },
                         {
                           value: 'suv',
                           label: 'Camioneta / SUV',
-                          description: 'Vehículo familiar o mediano · 3 h antes',
+                          description: 'Vehículo familiar o mediano',
                         },
                         {
                           value: 'pickup',
                           label: 'Pickup / 4x4 Grande',
-                          description: 'Cabina doble o todoterreno · 3 h antes',
+                          description: 'Cabina doble o todoterreno',
                         },
                       ]}
                     />
@@ -1195,7 +1162,7 @@ export function ServiceConfigurator({
                         ¿Cuántos de los adultos son tercera edad?
                       </p>
                       <p className="text-xs text-[#486361]">
-                        Incluidos dentro de los adultos seleccionados (tarifa preferencial naviera).
+                        Incluidos dentro de los adultos seleccionados (la naviera puede darles condiciones especiales).
                       </p>
                     </div>
                     <div
@@ -1210,7 +1177,7 @@ export function ServiceConfigurator({
                         onClick={() =>
                           setFerry((f) => ({ ...f, seniors: Math.max(0, f.seniors - 1) }))
                         }
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Minus className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -1227,7 +1194,7 @@ export function ServiceConfigurator({
                         onClick={() =>
                           setFerry((f) => ({ ...f, seniors: Math.min(f.adults, f.seniors + 1) }))
                         }
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -1238,19 +1205,19 @@ export function ServiceConfigurator({
                     <div className="sm:col-span-5">
                       <LiquidSelect<FerryConfig['scheduleSlot']>
                         id="ferry-slot"
-                        label="Ventana de zarpe"
+                        label="¿Cuándo prefieres salir?"
                         value={ferry.scheduleSlot}
                         onChange={(val) => setFerry((f) => ({ ...f, scheduleSlot: val }))}
                         options={[
                           {
                             value: 'manana',
-                            label: 'Mañana (07:00 – 08:30)',
-                            description: 'Zarpe matutino recomendado',
+                            label: 'En la mañana',
+                            description: 'Grace confirma la hora con la naviera',
                           },
                           {
                             value: 'tarde',
-                            label: 'Tarde (01:00 – 03:00)',
-                            description: 'Zarpe vespertino',
+                            label: 'En la tarde',
+                            description: 'Grace confirma la hora con la naviera',
                           },
                         ]}
                       />
@@ -1286,48 +1253,20 @@ export function ServiceConfigurator({
               {/* TAB 3: HOTELERÍA */}
               {activeTab === 'hoteleria' && (
                 <div className="space-y-5">
-                  <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-[#EFF4F4] rounded-lg w-full sm:w-fit">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHotel((h) => ({ ...h, scope: 'nacional', destinationId: 'margarita' }))
-                      }
-                      className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors text-center cursor-pointer ${
-                        hotel.scope === 'nacional'
-                          ? 'bg-white text-[#00695C] shadow-xs'
-                          : 'text-[#486361] hover:text-[#0D2625]'
-                      }`}
-                    >
-                      Hotelería Nacional (Venezuela)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setHotel((h) => ({ ...h, scope: 'internacional', destinationId: 'intl_madrid' }))
-                      }
-                      className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors text-center cursor-pointer ${
-                        hotel.scope === 'internacional'
-                          ? 'bg-white text-[#00695C] shadow-xs'
-                          : 'text-[#486361] hover:text-[#0D2625]'
-                      }`}
-                    >
-                      Asesoría Internacional
-                    </button>
-                  </div>
-
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <SearchableSelect
                       id="hotel-dest"
                       label="Destino"
                       value={hotel.destinationId}
-                      options={hotelSearchOptions}
-                      placeholder="Buscar destino de hotel..."
+                      options={HOTEL_SEARCH_OPTIONS}
+                      allowCustom
+                      placeholder="Escribe cualquier ciudad"
                       onChange={(nextId) => {
-                        const matched = HOTEL_DESTINATIONS.find((d) => d.id === nextId);
+                        const matched = getHotelDestination(nextId);
                         setHotel((h) => ({
                           ...h,
                           destinationId: nextId,
-                          scope: matched?.scope ?? h.scope,
+                          scope: matched.scope,
                         }));
                       }}
                     />
@@ -1362,7 +1301,7 @@ export function ServiceConfigurator({
                         Categoría preferida
                       </p>
                       <span className="text-xs text-[#486361]">
-                        Estilo de alojamiento en {selectedHotelDestination.name}
+                        {selectedHotelDestination.id && `Estilo de alojamiento en ${selectedHotelDestination.name}`}
                       </span>
                     </div>
 
@@ -1459,7 +1398,7 @@ export function ServiceConfigurator({
                             setHotel((h) => ({ ...h, nights: nextNights, checkOutDate: nextCheckOut }));
                             if (hotel.checkInDate) syncDateSelection(hotel.checkInDate, nextCheckOut);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1478,7 +1417,7 @@ export function ServiceConfigurator({
                             setHotel((h) => ({ ...h, nights: nextNights, checkOutDate: nextCheckOut }));
                             if (hotel.checkInDate) syncDateSelection(hotel.checkInDate, nextCheckOut);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1501,7 +1440,7 @@ export function ServiceConfigurator({
                           onClick={() =>
                             setHotel((h) => ({ ...h, rooms: Math.max(1, h.rooms - 1) }))
                           }
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1515,7 +1454,7 @@ export function ServiceConfigurator({
                           onClick={() =>
                             setHotel((h) => ({ ...h, rooms: Math.min(8, h.rooms + 1) }))
                           }
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1585,7 +1524,8 @@ export function ServiceConfigurator({
                       id="transfer-origin"
                       label="Ciudad de inicio"
                       value={transfer.originCityId}
-                      options={CITY_SEARCH_OPTIONS}
+                      options={CITY_OPTIONS}
+                      allowCustom
                       placeholder="Buscar ciudad de salida..."
                       onChange={(val) =>
                         setTransfer((t) => ({
@@ -1618,7 +1558,8 @@ export function ServiceConfigurator({
                       id="transfer-destination"
                       label="Ciudad de destino"
                       value={transfer.destinationCityId}
-                      options={CITY_SEARCH_OPTIONS}
+                      options={CITY_OPTIONS}
+                      allowCustom
                       placeholder="Buscar ciudad de llegada..."
                       onChange={(val) =>
                         setTransfer((t) => ({
@@ -1633,7 +1574,7 @@ export function ServiceConfigurator({
                   {/* Popular local shortcuts from Puerto La Cruz */}
                   <div>
                     <p className="text-xs font-medium text-[#486361] mb-2">
-                      Accesos rápidos desde Puerto La Cruz:
+                      Rutas frecuentes:
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {TRANSFER_ROUTES.slice(0, 4).map((preset) => {
@@ -1672,7 +1613,7 @@ export function ServiceConfigurator({
                   {!transfer.localPresetId && transfer.originCityId !== transfer.destinationCityId && (
                     <div className="rounded-xl bg-[#F4F8F8] border border-[#0D2625]/10 p-3.5 space-y-2">
                       <p className="text-xs font-semibold text-[#00695C]">
-                        Transporte disponible en esta ruta ({getCityById(transfer.originCityId).name} →{' '}
+                        Formas de hacer esta ruta ({getCityById(transfer.originCityId).name} →{' '}
                         {getCityById(transfer.destinationCityId).name})
                       </p>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -1685,7 +1626,6 @@ export function ServiceConfigurator({
                             >
                               <ModeIcon className="w-3.5 h-3.5 text-[#00695C] shrink-0" aria-hidden="true" />
                               <span className="font-medium">{option.label}</span>
-                              <span className="text-[#486361]">({option.durationLabel})</span>
                               {option.mode !== 'traslado' && (
                                 <button
                                   type="button"
@@ -1926,7 +1866,7 @@ export function ServiceConfigurator({
                             setInsurance((i) => ({ ...i, days: nextDays, endDate: nextEnd }));
                             if (insurance.startDate) syncDateSelection(insurance.startDate, nextEnd);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1945,7 +1885,7 @@ export function ServiceConfigurator({
                             setInsurance((i) => ({ ...i, days: nextDays, endDate: nextEnd }));
                             if (insurance.startDate) syncDateSelection(insurance.startDate, nextEnd);
                           }}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md text-[#0D2625] hover:bg-[#EFF4F4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -2047,7 +1987,7 @@ export function ServiceConfigurator({
                 <div className="pt-5 border-t border-[#0D2625]/10 space-y-3">
                   <button
                     type="button"
-                    disabled={isSameFlightCity}
+                    disabled={isSameFlightCity || (activeTab === 'hoteleria' && !hotel.destinationId)}
                     onClick={handleAddCurrentService}
                     className="liquid-btn-primary animate-cta-sheen w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm sm:text-base font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00695C]"
                   >
@@ -2082,7 +2022,7 @@ export function ServiceConfigurator({
                     </div>
                   ) : (
                     <p className="text-xs text-[#486361] text-center leading-relaxed">
-                      Sin cobros en línea. Grace verifica disponibilidad y tarifas reales del día antes de enviarte tu cotización.
+                      Sin cobros en línea. Grace te responde por chat con precio, horarios y disponibilidad.
                     </p>
                   )}
                 </div>
@@ -2091,6 +2031,100 @@ export function ServiceConfigurator({
             </div>
           </div>
         </RevealOnScroll>
+  );
+
+  // La zona local pone su propio encabezado y sus pestañas
+  if (area === 'local') return panel;
+
+  return (
+    <section
+      id="planificador"
+      data-section
+      className="scroll-mt-20 md:scroll-mt-24 py-14 sm:py-20 lg:py-24"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <RevealOnScroll variant="blur-rise">
+          <div className="max-w-2xl mx-auto text-center mb-8">
+            <h2 className="font-display text-balance text-4xl sm:text-5xl font-bold tracking-tight text-white">
+              ¿Solo necesitas una cosa? Pídela aquí
+            </h2>
+            <p className="text-lg text-white/85 mt-3 leading-relaxed">
+              Toca un servicio, completa lo que sepas y Grace te responde con precio y horarios por
+              chat.
+            </p>
+          </div>
+        </RevealOnScroll>
+
+        <RevealOnScroll variant="zoom" delayMs={50} className="flex justify-center mb-8">
+            <div
+              ref={tabListRef}
+              role="tablist"
+              aria-label="Servicios para configurar"
+              className="relative liquid-glass-rail flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl w-full sm:w-fit"
+            >
+              {chosenTab && lensStyle.ready && (
+                <span
+                  aria-hidden="true"
+                  className="liquid-glass-lens pointer-events-none absolute left-0 top-0 rounded-xl z-0"
+                  style={{
+                    width: `${lensStyle.width}px`,
+                    height: `${lensStyle.height}px`,
+                    transform: `translate3d(${lensStyle.left}px, ${lensStyle.top}px, 0)`,
+                    transition:
+                      'transform 380ms cubic-bezier(0.22, 1.25, 0.36, 1), width 320ms cubic-bezier(0.16, 1, 0.3, 1), height 320ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  }}
+                />
+              )}
+              {TABS.map((tab) => {
+                const Icon = tab.icon;
+                const selected = chosenTab === tab.id;
+                const iconAnim = selected
+                  ? tab.id === 'boleteria'
+                    ? 'animate-plane-glide'
+                    : tab.id === 'ferry'
+                      ? 'animate-ship-bob'
+                      : 'animate-icon-float'
+                  : '';
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabButtonRefs.current[tab.id] = el;
+                    }}
+                    role="tab"
+                    type="button"
+                    aria-selected={selected}
+                    aria-controls={`panel-${tab.id}`}
+                    id={`tab-${tab.id}`}
+                    onClick={() => {
+                      onTabChange(tab.id);
+                      setJustAddedMessage(null);
+                    }}
+                    className={`relative z-10 inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold rounded-xl transition-colors duration-200 whitespace-nowrap flex-1 sm:flex-initial cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00695C] ${
+                      selected
+                        ? `${lensStyle.ready ? '' : 'liquid-glass-lens '}text-[#00695C]`
+                        : 'text-[#486361] hover:text-[#0D2625] hover:bg-white/40'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${iconAnim}`} aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+              {onOpenLocal && (
+                <button
+                  type="button"
+                  onClick={onOpenLocal}
+                  className="relative z-10 inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold rounded-xl whitespace-nowrap flex-1 sm:flex-initial cursor-pointer text-[#486361] hover:text-[#0D2625] hover:bg-white/40"
+                >
+                  <Car className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Traslados terrestres
+                </button>
+              )}
+            </div>
+          </RevealOnScroll>
+
+        {chosenTab && panel}
       </div>
     </section>
   );

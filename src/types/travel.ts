@@ -48,7 +48,6 @@ export interface RouteTransportOption {
   label: string;
   available: boolean;
   recommended?: boolean;
-  durationLabel: string;
   detail: string;
 }
 

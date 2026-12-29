@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowRight, CheckSquare, RotateCcw, Square } from 'lucide-react';
 import { REQUIREMENT_PROFILES } from '../data/catalog';
 import type { ServiceCategory } from '../types/travel';
@@ -13,6 +13,8 @@ interface RequirementsChecklistProps {
   onToggleItem: (itemId: string) => void;
   onResetProfile: (itemIds: string[]) => void;
   onSelectService?: (category: ServiceCategory) => void;
+  /** Perfil que corresponde al destino elegido en el asistente */
+  suggestedProfileId?: string;
 }
 
 const PROFILE_CTA: Record<
@@ -46,8 +48,15 @@ export function RequirementsChecklist({
   onToggleItem,
   onResetProfile,
   onSelectService,
+  suggestedProfileId,
 }: RequirementsChecklistProps) {
-  const [selectedProfileId, setSelectedProfileId] = useState<string>(REQUIREMENT_PROFILES[0].id);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>(
+    suggestedProfileId ?? REQUIREMENT_PROFILES[0].id,
+  );
+
+  useEffect(() => {
+    if (suggestedProfileId) setSelectedProfileId(suggestedProfileId);
+  }, [suggestedProfileId]);
 
   const activeProfile =
     REQUIREMENT_PROFILES.find((p) => p.id === selectedProfileId) ?? REQUIREMENT_PROFILES[0];
@@ -60,20 +69,17 @@ export function RequirementsChecklist({
   return (
     <section
       id="requisitos"
-      className="scroll-mt-20 md:scroll-mt-24 py-14 lg:py-20 bg-transparent border-b border-white/60"
+      data-section
+      className="scroll-mt-20 md:scroll-mt-24 py-14 lg:py-20"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <RevealOnScroll variant="blur-rise">
           <div className="max-w-2xl mx-auto text-center mb-10">
-            <p className="text-sm font-semibold text-[#00695C] mb-2">
-              04. Verificador interactivo de viaje
-            </p>
-            <h2 className="font-display text-balance text-3xl sm:text-4xl font-semibold tracking-tight text-[#0D2625]">
+            <h2 className="font-display text-balance text-4xl sm:text-5xl font-semibold tracking-tight text-white">
               Revisa tus documentos antes de comprar
             </h2>
-            <p className="text-base text-[#486361] mt-3 leading-relaxed">
-              Selecciona tu tipo de destino y marca lo que ya tienes listo. Evitar errores en
-              pasaportes, permisos de menores o seguros obligatorios ahorra tiempo y dinero.
+            <p className="text-base text-white/80 mt-3 leading-relaxed">
+              Marca lo que ya tienes listo. Grace lo verá en tu resumen y sabrá qué falta por resolver.
             </p>
           </div>
         </RevealOnScroll>
