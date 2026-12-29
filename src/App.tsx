@@ -273,6 +273,10 @@ export default function App() {
       <Header
         planCount={planItems.length}
         activeSection={activeSection}
+        whatsAppMessage={[
+            'Hola Grace, estoy viendo tu página y quiero hacerte una consulta.',
+            ...getBriefLines(brief),
+          ].join('\n')}
         onOpenPlan={() => setIsDrawerOpen(true)}
       />
 
